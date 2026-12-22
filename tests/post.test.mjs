@@ -9,7 +9,7 @@ const POST = read('post.js');
 function setup({ field = {}, R = [], D = [], prompts = [] } = {}) {
   const P = { a: { name: 'Nail', stock: 10, cost: 6000, base: 6500, price: 8500 }, b: { name: 'Bar', stock: 2, cost: 15000, price: 18000 } };
   const writes = [], metas = [], bt = { set: (r, d) => writes.push(['set', r.path, d]), update: (r, d) => writes.push(['update', r.path, d]), delete: r => writes.push(['delete', r.path]) };
-  const env = { P, R, D, cur: '', $: s => ({ value: String(field[s.slice(1)] ?? ''), innerHTML: '', classList: { add() {}, remove() {} } }), C: () => ({}), document: { body: { style: {} }, addEventListener() {}, querySelectorAll: () => [] }, addEventListener() {},
+  const env = { P, R, D, supplierCache: [{ id: 'v', name: 'Sup', lastDate: '2026-12-01' }], openSupPay() {}, cur: '', $: s => ({ value: String(field[s.slice(1)] ?? ''), innerHTML: '', classList: { add() {}, remove() {} } }), C: () => ({}), document: { body: { style: {} }, addEventListener() {}, querySelectorAll: () => [] }, addEventListener() {},
     fs: { batch: () => bt, doc: path => ({ path }) }, nid: c => ({ path: c + '/auto', id: 'auto' }), transactionRef: c => ({ path: c + '/tx', id: 'tx' }),
     toC: v => Math.round(parseFloat(v || 0) * 100), pe: c => (c / 100).toFixed(2), peso: c => '₱' + c / 100, today: () => '2026-12-22', inc: n => ({ inc: n }), TS: 'TS', me: { uid: 'u', name: 'U', role: 'encoder' }, stk: i => P[i].stock, basePrice: p => p.base ?? p.cost ?? 0,
     can: () => true, aud: (_, ...x) => writes.push(['aud', ...x]), send: async (_, ok, meta) => { metas.push(meta ?? null); return true }, closeM() {}, soft() {}, uiAlert: m => { throw Error(m) }, uiConfirm: async () => true, uiPrompt: async () => prompts.shift() };
@@ -23,7 +23,7 @@ const borrow = dir => [{ field: { bw_who: 'c', bw_date: '2026-12-22', bw_due: '2
 const cases = {
   chargeOverStock: [{ field: sale, R: [lines[0], { ...lines[1], qty: '5' }, lines[2]], prompts: ['Recount'] }, 'sales.js', `selectedCustomer={id:'c1'};selectedAccountId='a1';return postSale()`],
   lost: [{ field: { ...sale, s_mode: 'Lost' }, R: [lines[0]] }, 'sales.js', `selectedCustomer={id:'c1'};return postSale()`],
-  restock: [{ field: { r_date: '2026-12-22', r_sup: 'Sup', r_ref: 'I1', r_notes: 'n', r_other: '0.01', r_del: '100' }, R: [{ pid: 'a', qty: '10', price: '70', np: '90' }, { pid: 'b', qty: '3', price: '150', np: '' }] }, 'restock.js', 'return postRest()'],
+  restock: [{ field: { r_date: '2026-12-22', r_sup: 'v', r_due: '2027-01-21', r_ref: 'I1', r_notes: 'n', r_other: '0.01', r_del: '100' }, R: [{ pid: 'a', qty: '10', price: '70', np: '90' }, { pid: 'b', qty: '3', price: '150', np: '' }] }, 'restock.js', 'return postRest()'],
   price: [{ prompts: ['90', 'Supplier'] }, 'products.js', `return editPrice('a')`],
   borrowIn: borrow('in'), borrowOut: borrow('out'), returnIn: settle('in', 'item'), returnOut: settle('out', 'item'), payIn: settle('in', 'pay'), payOut: settle('out', 'pay')
 };
@@ -35,8 +35,8 @@ const input = more => JSON.stringify({ date: '2026-12-22', customer: 'X', custom
 let x = direct(`buildSale(${input()})`); const doc = c => x.writes.find(w => w[1] === c)[2];
 assert.equal(x.r.total, 53000); assert.equal(x.r.id, 'tx'); assert.equal(doc('sales/tx').open, true); assert.equal(doc('sales/tx').negReason, 'Recount'); assert.equal(x.r.meta.col, 'sales');
 x = direct(`buildSale(${input({ mode: 'Lost' })})`); assert.equal(doc('sales/tx').open, false); assert.equal(doc('movements/auto').type, 'LOSS');
-x = direct(`buildRestock({date:'2026-12-22',supplier:'S',ref:'',notes:'',other:1,delivery:10000,lines:[{pid:'a',name:'Nail',qty:10,cost:7000,np:null},{pid:'b',name:'Bar',qty:3,cost:15000,np:null}]})`);
-const got = doc('restocks/tx'); assert.equal(got.lines[0].alloc + got.lines[1].alloc, 10001); assert.equal(got.total, 125001);
+x = direct(`buildRestock({date:'2026-12-22',supplier:{id:'v',name:'S',lastDate:'2026-12-30'},due:'',ref:'',notes:'',other:1,delivery:10000,lines:[{pid:'a',name:'Nail',qty:10,cost:7000,np:null},{pid:'b',name:'Bar',qty:3,cost:15000,np:null}]})`);
+const got = doc('restocks/tx'); assert.equal(got.lines[0].alloc + got.lines[1].alloc, 10001); assert.equal(got.total, 125001); assert.equal(got.open, true); assert.ok(!x.writes.some(w => w[1] === 'suppliers/v')); // an older delivery keeps the later last date
 
 // the outbox keeps an entry until the server answers
 async function outbox(commit) {

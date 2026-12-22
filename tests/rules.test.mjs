@@ -22,7 +22,7 @@ await commit('root', [
   set('meta/app', { bootstrapped: true }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
   set('products/p', { name: 'a', sku: 's', unit: 'pc', restock: 1, stock: 5, cost: 1, price: 2, active: true }), set('products/owed', { name: 'o', stock: 5, cost: 1, owe: 100000 }), set('borrows/b', { dir: 'in', lines: [1], open: true, by: 'x' }),
   set('customers/c', { name: 'c', active: true, by: 'x' }), set('customers/c/accounts/a', { code: '1', description: 'd', total: 0, active: true, by: 'x' }),
-  set('sales/s', { total: 5, lines: [1], paid: 0, open: true, by: 'x', byName: 'x', notes: '' }), set('restocks/r', { total: 5, by: 'x' }),
+  set('sales/s', { total: 5, lines: [1], paid: 0, open: true, by: 'x', byName: 'x', notes: '' }), set('restocks/r', { total: 5, by: 'x' }), set('restocks/linked', { total: 5, by: 'x', supplierId: 'v' }), set('suppliers/v', { name: 'v', active: true, by: 'x' }), set('supplierPayments/y', { amount: 1, wht: 1, cert: '', by: 'x' }),
   set('syncConflicts/k', { status: 'OPEN', by: 'x' })]);
 
 // operation -> permissions of which any one is enough
@@ -42,7 +42,13 @@ const ops = {
   'add account': [u => commit(u, [set(id('customers/c/accounts'), { code: '1', description: 'd', total: 0, by: u })]), 'customers'],
   'edit account': [up('customers/c/accounts/a', { code: '~' }), 'customers'], 'archive account': [up('customers/c/accounts/a', { deleteReason: '~' }), 'archive'],
   'create restock': [u => commit(u, [set(id('restocks'), { total: 1, by: u })]), 'restock'], 'reverse restock': [up('restocks/r', { reversalReason: '~' }), 'reverse'],
-  'read restocks': [u => list(u, 'restocks'), 'restock', 'reverse', 'analytics'],
+  'read restocks': [u => list(u, 'restocks'), 'restock', 'reverse', 'analytics', 'supplierPay'],
+  'create restock already paid': [u => commit(u, [set(id('restocks'), { total: 1, paid: 1, by: u })])], 'link old restock': [async u => { const p = id('restocks'); await commit('root', [set(p, { total: 1, by: 'x' })]); return commit(u, [upd(p, { supplierId: 'v' })]) }, 'restock'],
+  'relink restock': [up('restocks/linked', { supplierId: '~' })], 'settle restock': [up('restocks/r', { paid: '*', open: true }), 'supplierPay'], 'change restock total': [up('restocks/r', { total: '*' })],
+  'read suppliers': [u => list(u, 'suppliers'), 'restock', 'supplierPay'], 'add supplier': [u => commit(u, [set(id('suppliers'), { name: 'n', by: u })]), 'restock'], 'edit supplier': [up('suppliers/v', { name: '~' }), 'restock'],
+  'supplier last restock': [up('suppliers/v', { lastDate: '~' }), 'restock', 'reverse'], 'archive supplier': [up('suppliers/v', { deletedBy: '~' }), 'archive'],
+  'read supplier payments': [u => list(u, 'supplierPayments'), 'supplierPay'], 'pay supplier': [u => commit(u, [set(id('supplierPayments'), { amount: 1, wht: 0, by: u })]), 'supplierPay'],
+  'pay supplier nothing': [u => commit(u, [set(id('supplierPayments'), { amount: 0, wht: 0, by: u })])], 'mark 2307 given': [up('supplierPayments/y', { cert: '~' }), 'supplierPay'], 'rewrite supplier payment': [up('supplierPayments/y', { amount: '*' })],
   'add product': [u => commit(u, [set(id('products'), { name: 'n', price: 1, cost: 1, stock: 0 })]), 'products'],
   'edit product': [up('products/p', { name: '~' }), 'products'], 'delete product': [up('products/p', { deleteReason: '~' }), 'reverse'],
   'change price': [up('products/p', { price: '*' }), 'price', 'reverse'], 'change cost': [up('products/p', { cost: '*' }), 'cost', 'restock', 'reverse'],
@@ -76,6 +82,9 @@ for (const [name, [run, ...need]] of Object.entries(ops)) {
 }
 check('encoder cannot change cost while owe goes up', await commit('encoder', [upd('products/owed', { cost: ++seq, owe: 200000 })]), false);
 check('encoder cannot change cost and stock while paying', await commit('encoder', [upd('products/owed', { cost: ++seq, stock: 99, owe: 1 })]), false);
+check('inventory cannot change supplier bank details', await commit('inventory', [upd('suppliers/v', { bank: 'mine' })]), false);
+check('inventory cannot add a supplier with bank details', await commit('inventory', [set('suppliers/bad', { name: 'n', bank: 'mine', by: 'inventory' })]), false);
+check('admin can change supplier bank details', await commit('admin', [upd('suppliers/v', { bank: 'b' })]), true);
 check('user cannot grant own permissions', await commit('encoder', [upd('users/encoder', { perms: defaultPerms('admin') })]), false);
 check('admin cannot become superadmin', await commit('admin', [upd('users/admin', { role: 'superadmin' })]), false);
 check('stranger cannot become superadmin', await commit('stranger', [set('users/stranger', { role: 'superadmin', active: true })]), false);

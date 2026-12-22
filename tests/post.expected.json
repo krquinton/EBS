@@ -293,6 +293,10 @@
     {
      "date": "2026-12-22",
      "supplier": "Sup",
+     "supplierId": "v",
+     "due": "2027-01-21",
+     "paid": 0,
+     "open": true,
      "ref": "I1",
      "notes": "n",
      "lines": [
@@ -328,6 +332,13 @@
      "by": "u",
      "byName": "U",
      "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "suppliers/v",
+    {
+     "lastDate": "2026-12-22"
     }
    ]
   ],

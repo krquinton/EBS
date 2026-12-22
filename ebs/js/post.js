@@ -7,7 +7,7 @@ function buildSale(s){ // UUID transaction ID; external document numbers are opt
   s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:-l.qty,type:mode==='Lost'?'LOSS':'SALE',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{stock:inc(-l.qty)})});
   return{bt,id:r.id,total,meta:{col:'sales',id:r.id,label:`Sale DR ${dr||'-'} · ${customer} · ${peso(total)}`,payload:JSON.stringify({date,customer,account,mode,dr,po,si,notes,lines:s.lines.map(l=>({pid:l.pid,qty:l.qty,price:l.price}))})}};
 }
-function buildRestock(s){ // reads the current stock and cost from P for the average cost
+function buildRestock(s){ // supplier is its record: id, name, lastDate. Reads the current stock and cost from P for the average cost
   const {date,other,delivery}=s,r=transactionRef('restocks'),bt=fs.batch(),charges=other+delivery,sub=s.lines.reduce((a,l)=>a+l.qty*l.cost,0),total=sub+charges;
   let left=charges;
   const lines=s.lines.map((l,i)=>{const alloc=i===s.lines.length-1?left:(sub?Math.round(charges*l.qty*l.cost/sub):0);left-=alloc;return{...l,alloc}});
@@ -21,8 +21,9 @@ function buildRestock(s){ // reads the current stock and cost from P for the ave
     if(l.cost!==l.oldBase)log('BASE',l.oldBase,l.cost);
     if(l.np!==null)log('SELLING',l.oldPrice,l.np);
   });
-  bt.set(r,{date,supplier:s.supplier,ref:s.ref,notes:s.notes,lines,subtotal:sub,other,delivery,total,...stamp()});
-  return{bt,id:r.id,total,meta:{col:'restocks',id:r.id,label:`Restock ${s.supplier} · ${peso(total)}`}};
+  const {supplier}=s,rec={date,supplier:supplier.name,supplierId:supplier.id,due:s.due,paid:0,open:total>0,ref:s.ref,notes:s.notes,lines,subtotal:sub,other,delivery,total,...stamp()};
+  bt.set(r,rec);if(date>(supplier.lastDate||''))bt.update(fs.doc('suppliers/'+supplier.id),{lastDate:date});
+  return{bt,id:r.id,total,rec:{id:r.id,...rec},meta:{col:'restocks',id:r.id,label:`Restock ${supplier.name} · ${peso(total)}`}};
 }
 function buildPrice(pid,price,reason){
   const bt=fs.batch(),h=nid('priceHistory'),old=P[pid].price;

@@ -307,8 +307,8 @@ td.empty{padding:24px 14px;text-align:center;color:var(--m)}
 
 /* Borrow */
 .add-form .hist-tabs{margin:0}
-.add-form label.check{display:flex;flex-direction:row;align-items:center;gap:8px}
-.add-form label.check input{width:18px;height:18px;min-height:0;flex:none}
+.add-form label.check,.f4 label.check{display:flex;flex-direction:row;align-items:center;gap:8px}
+.add-form label.check input,.f4 label.check input{width:18px;height:18px;min-height:0;flex:none}
 .add-form [data-pay][hidden]{display:none}
 .add-form .mt th{background:#f7f7fc;color:var(--m)}
 .add-form .mt th:first-child{width:90px}
