@@ -1,0 +1,11 @@
+{
+  "indexes": [
+    { "collectionGroup": "movements", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "pid", "order": "ASCENDING" }, { "fieldPath": "at", "order": "DESCENDING" }] },
+    { "collectionGroup": "priceHistory", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "type", "order": "ASCENDING" }, { "fieldPath": "at", "order": "DESCENDING" }] },
+    { "collectionGroup": "sales", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "by", "order": "ASCENDING" }, { "fieldPath": "at", "order": "DESCENDING" }] },
+    { "collectionGroup": "restocks", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "by", "order": "ASCENDING" }, { "fieldPath": "at", "order": "DESCENDING" }] },
+    { "collectionGroup": "borrows", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "by", "order": "ASCENDING" }, { "fieldPath": "at", "order": "DESCENDING" }] },
+    { "collectionGroup": "borrowReturns", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "by", "order": "ASCENDING" }, { "fieldPath": "at", "order": "DESCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

@@ -1,6 +1,11 @@
 const cfg={apiKey:"AIzaSyC_WSKlDHdgYeAY9vGVvrwhMJMk1JtE6OQ",authDomain:"ebsuzara.firebaseapp.com",projectId:"ebsuzara",storageBucket:"ebsuzara.firebasestorage.app",messagingSenderId:"1095243303031",appId:"1:1095243303031:web:ae5b5370194ffde5cd5e72"};
+// test database on this PC only: open a page with ?emu while the emulators run (tests/seed.mjs)
+if(location.hostname==='127.0.0.1'&&/[?&]emu\b/.test(location.search))sessionStorage.emu='1';
+const EMU=location.hostname==='127.0.0.1'&&sessionStorage.emu==='1';
+if(EMU)cfg.projectId='demo-ebs';
 firebase.initializeApp(cfg);
 const auth=firebase.auth(),fs=firebase.firestore(),TS=firebase.firestore.FieldValue.serverTimestamp(),inc=firebase.firestore.FieldValue.increment;
+if(EMU){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8787)}
 fs.enablePersistence({synchronizeTabs:true}).catch(()=>{}); // offline cache + durable write queue (IndexedDB)
 const $=s=>document.querySelector(s),C=n=>fs.collection(n),nid=n=>fs.collection(n).doc();
 const uuid=()=>globalThis.crypto?.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
