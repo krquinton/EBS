@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBS Inventory System</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css"></head><body>
+<div id="login" hidden>
+  <div class="login-welcome">
+    <div class="welcome-kicker">EBS Inventory System</div>
+    <h2>WELCOME BACK</h2>
+    <p class="welcome-sub">YOUR BUSINESS, IN CONTROL</p>
+    <p class="welcome-copy">Manage your inventory, record sales, track customer accounts, and keep your daily operations organized in one place.</p>
+  </div>
+  <div class="login-form-panel">
+    <h1 class="login-title">Sign in</h1>
+    <p class="login-hint">Enter your account details to continue.</p>
+    <form id="lform" class="login-fields"><input id="em" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required><button class="login-primary" type="submit">Sign in</button></form>
+    <div class="login-divider">or</div>
+    <button id="gbtn" type="button">Continue with Google (Admin)</button>
+    <div id="lerr" role="alert" aria-live="polite"></div>
+    <p class="login-foot">Authorized users only · <strong>EBS Inventory</strong></p>
+  </div>
+</div>
+<div id="app" hidden>
+<aside><h1>EBS</h1><nav>
+<a data-p="dash" onclick="go('dash')">Dashboard</a><a data-p="daily" onclick="go('daily')">Daily Sales</a><a data-p="prod" onclick="go('prod')">Products</a><a data-p="sales" onclick="go('sales')">Sales Records</a>
+<a data-p="customers" onclick="go('customers')">Customers</a><a data-p="restocks" onclick="go('restocks')">Restock Records</a><a data-p="recv" onclick="go('recv')">Receivables</a><a data-p="borrow" onclick="go('borrow')">Borrowed</a><a data-p="prices" onclick="go('prices')">Price History</a>
+<a data-p="count" onclick="go('count')">Physical Count</a><a data-p="reports" onclick="go('reports')">Reports</a><a data-p="ledger" onclick="go('ledger')">Stock Ledger</a>
+<a data-p="conflicts" onclick="go('conflicts')">Sync Conflicts</a><a data-p="audit" onclick="go('audit')">Audit Log</a><a id="nu" data-p="users" onclick="go('users')">Users</a></nav></aside>
+<section><header><span id="net"></span><span><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span></header>
+<div id="main"></div></section></div>
+<div id="md"></div>
+<div id="uiDialog" aria-live="polite"></div>
+<div id="print"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<div id="toast"></div>
+<script src="js/core.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/products.js"></script>
+<script src="js/sales.js"></script>
+<script src="js/restock.js"></script>
+<script src="js/accounts.js"></script>
+<script src="js/ops.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/customer-trail.js"></script>
+<script src="js/main.js"></script>
+</body></html>

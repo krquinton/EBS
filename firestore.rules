@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function act() { return request.auth != null && me().active == true; }
+    function sup() { return act() && me().role == 'superadmin'; }
+    // Permission keys live in users/{uid}.perms; the list and role defaults are PERMS in js/core.js.
+    function can(p) { return act() && (me().role == 'superadmin' || me().get('perms', {}).get(p, false) == true); }
+    function mine() { return request.resource.data.by == request.auth.uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function readSales() { return can('sales') || can('saleAdmin') || can('reports') || can('customers') || can('archive'); }
+
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || sup());
+      allow create: if request.resource.data.role in ['superadmin','admin','inventory','encoder'] && (sup() ||
+        (request.auth.uid == uid && request.resource.data.role == 'superadmin' && !exists(/databases/$(db)/documents/meta/app)));
+      // Nobody changes their own access, so there is always at least one superadmin left.
+      allow update: if sup() && uid != request.auth.uid && request.resource.data.role in ['superadmin','admin','inventory','encoder'];
+      allow delete: if sup() && uid != request.auth.uid;
+    }
+    match /meta/app {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.role == 'superadmin';
+    }
+    match /requests/{uid} {
+      allow read, delete: if sup();
+      allow create, update: if request.auth != null && (request.auth.uid == uid || sup());
+    }
+    match /products/{id} {
+      allow read: if act();
+      allow create: if can('products') && request.resource.data.keys().hasAll(['name','price','cost','stock']);
+      // Each group of fields needs its own permission. Restock moves the average cost, so it may write cost.
+      allow update: if changed().hasOnly(['stock','cost','price','name','sku','unit','restock','active','deletedAt','deletedBy','deleteReason'])
+        && (!changed().hasAny(['stock']) || can('sales') || can('restock') || can('count') || can('saleAdmin') || can('reverse'))
+        && (!changed().hasAny(['cost']) || can('cost') || can('restock') || can('reverse'))
+        && (!changed().hasAny(['price']) || can('price') || can('reverse'))
+        && (!changed().hasAny(['name','sku','unit','restock']) || can('products'))
+        && (!changed().hasAny(['active','deletedAt','deletedBy','deleteReason']) || can('reverse'));
+    }
+
+    // Customers and accounts are archived (active=false), not deleted, to preserve history.
+    match /customers/{customerId} {
+      allow read: if readSales();
+      allow create: if can('customers') && mine()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0;
+      allow update: if (can('customers') && changed().hasOnly(['name','contact','address','notes']))
+        || (can('archive') && changed().hasOnly(['active','deletedAt','deletedBy']));
+      allow delete: if sup();
+
+      match /accounts/{accountId} {
+        allow read: if readSales();
+        allow create: if can('customers') && mine()
+          && request.resource.data.code is string
+          && request.resource.data.code.size() > 0
+          && request.resource.data.description is string
+          && request.resource.data.total is number
+          && request.resource.data.total >= 0;
+        allow update: if (can('customers') && changed().hasOnly(['code','description']))
+          || (can('archive') && changed().hasOnly(['active','deletedAt','deleteReason']));
+        allow delete: if sup();
+      }
+    }
+    match /movements/{id} {
+      function type() { return request.resource.data.type; }
+      allow read: if act();
+      allow create: if mine() && request.resource.data.qty is number && (
+        (type() in ['SALE','SALE_RETURN','BORROW_OUT','BORROW_RETURN','LOSS'] && can('sales')) ||
+        (type() == 'RESTOCK' && can('restock')) ||
+        (type() == 'OPENING' && can('products')) ||
+        (type() == 'ADJUSTMENT' && can('count')) ||
+        (type() in ['REVERSAL','SALE_EDIT_ADJUSTMENT','SALE_DELETE_ADJUSTMENT'] && can('saleAdmin')) ||
+        (type() == 'RESTOCK_REVERSAL' && can('reverse')));
+    }
+    match /sales/{id} {
+      allow read: if readSales();
+      allow create: if can('sales') && mine() && request.resource.data.total is number && request.resource.data.lines is list && request.resource.data.lines.size() > 0;
+      // Edit, reverse and delete (immutable: by, byName, at)
+      allow update: if can('saleAdmin') && !changed().hasAny(['by','byName','at']);
+      // Payments, returns and borrowed items
+      allow update: if can('sales') && changed().hasOnly(['paid','open','ret','borrowOpen','rtn','adj']);
+    }
+    match /restocks/{id} {
+      allow read: if can('restock') || can('reverse');
+      allow create: if can('restock') && mine() && request.resource.data.total is number;
+      allow update: if can('reverse') && changed().hasOnly(['reversed','reversedAt','reversedBy','reversedByName','reversalReason']);
+    }
+    match /priceHistory/{id} {
+      allow read: if act();
+      allow create: if mine() && (can('price') || can('cost') || can('restock') || can('products') || can('reverse'));
+    }
+    match /payments/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number && request.resource.data.amount > 0; }
+    match /returns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number; }
+    match /borrowReturns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.qty is number && request.resource.data.qty > 0; }
+    match /stockCounts/{id} { allow read: if can('count'); allow create: if can('count') && mine(); }
+    match /auditLogs/{id} { allow read: if can('audit'); allow create: if act() && mine(); }
+    match /syncConflicts/{id} {
+      allow read: if can('audit') || (act() && resource.data.by == request.auth.uid);
+      allow create: if act() && mine();
+      allow update: if can('audit') && changed().hasOnly(['status','resolution','reason','resolvedBy','resolvedByName','resolvedAt']);
+    }
+  }
+}
