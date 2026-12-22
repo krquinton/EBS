@@ -1,6 +1,7 @@
 // Run from the repo root: node tests/mobile.test.mjs
 import assert from 'assert/strict';
 import { readFileSync } from 'fs';
+import { createHash } from 'crypto';
 const src = readFileSync(new URL('../ebs/m/logic.js', import.meta.url), 'utf8');
 const { money, newDraft, draftTotal, checkDraft, search, balances, mergeUpdates, unread, checkReturn, addDays } = new Function(src + ';return{money,newDraft,draftTotal,checkDraft,search,balances,mergeUpdates,unread,checkReturn,addDays}')();
 
@@ -36,4 +37,11 @@ assert.equal(unread([{ at: 5, by: 'a' }, { at: 5, by: 'me' }, { at: 1, by: 'a' }
 for (const q of [0, 1.5, 4, NaN]) assert.ok(checkReturn({ dir: 'in', left: 3, stock: 9 }, q));
 assert.ok(checkReturn({ dir: 'in', left: 3, stock: 2 }, 3)); assert.equal(checkReturn({ dir: 'out', left: 3, stock: 0 }, 3), ''); assert.ok(checkReturn({ dir: 'out', left: 0, stock: 5 }, 1));
 assert.equal(addDays('2026-12-22', 30), '2027-01-21'); assert.equal(addDays('2026-12-22', 0), ''); assert.equal(addDays('', 30), ''); // terms 0 = no due date, as on the desktop
+// Phones keep the old app until VERSION changes, so it must match the files.
+const sw = readFileSync(new URL('../ebs/m/sw.js', import.meta.url), 'utf8'), files = new Function(sw.match(/const FILES=[^;]*;/)[0] + 'return FILES')();
+const hash = createHash('sha256');
+for (const f of files.filter(f => !/^https:|\.png$|^\.\/$/.test(f))) hash.update(readFileSync(new URL('../ebs/m/' + f, import.meta.url), 'utf8').replace(/\r\n/g, '\n'));
+const page = readFileSync(new URL('../ebs/m/index.html', import.meta.url), 'utf8');
+for (const [, f] of page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webmanifest|png))"/g)) assert.ok(files.includes(f), f + ' is not in FILES, so it will not open offline');
+assert.equal(sw.match(/const VERSION='(.*?)'/)[1], hash.digest('hex').slice(0, 12), 'Set VERSION in ebs/m/sw.js to the expected value');
 console.log('mobile checks passed');
