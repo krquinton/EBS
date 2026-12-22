@@ -3,7 +3,7 @@ let K=null;
 const blank=n=>[...Array(n)].map(()=>({pid:'',qty:'',price:'',np:''})),mq=r=>parseInt(r.qty)||0;
 const opts=v=>'<option value="">Select item</option>'+ids().filter(i=>P[i].active!==false).map(i=>`<option value="${i}" ${i===v?'selected':''}>${esc(P[i].name)}</option>`).join('');
 const mh=(k,t)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><button onclick="closeM()">◀ Close</button><div class="mh ${k}">${t}</div></div>`;
-function openM(k){K=k;selectedCustomer=null;customerCache=[];accountCache=[];R=blank(10);$('#md').innerHTML=k==='s'?saleForm():restForm();$('#md').classList.add('on');document.body.style.overflow='hidden';drawRows()}
+function openM(k){K=k;selectedCustomer=null;customerCache=[];accountCache=[];supplierCache=[];R=blank(10);$('#md').innerHTML=k==='s'?saleForm():restForm();$('#md').classList.add('on');document.body.style.overflow='hidden';drawRows();if(k!=='s')loadSupplierOptions()}
 function closeM(){K=null;$('#md').classList.remove('on');$('#md').innerHTML='';document.body.style.overflow='';if(me)soft()} // soft() waits while a modal is open, so catch up here
 function openAdd(title,fields,save,hint='',label=title){
   K='a';$('#md').innerHTML=`<div class="mbox modal-form add-form" role="dialog" aria-modal="true" aria-labelledby="addTitle"><div class="detail-head"><h2 id="addTitle">${title}</h2><button type="button" onclick="closeM()">Close</button></div><form onsubmit="submitAdd(event,${save})"><div class="f">${fields}</div>${hint?`<p>${hint}</p>`:''}<div class="detail-actions"><button type="button" onclick="closeM()">Cancel</button><button class="p" id="addSave">${label}</button></div></form></div>`;
