@@ -28,3 +28,4 @@ function checkReturn({dir,left,stock},q){
   if(!Number.isInteger(q)||q<1||q>left)return`Ilagay ang bilang mula 1 hanggang ${left}.`;
   return dir==='in'&&q>stock?`${Math.max(0,stock)} lang ang stock, kaya iyon lang ang puwedeng isauli.`:'';
 }
+const addDays=(d,n)=>d&&n?new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10):'';

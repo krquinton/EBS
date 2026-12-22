@@ -27,6 +27,8 @@ for (let i = 0; i < 300; i++) {
   docs['customers/c' + i] = { name, active: true, partner: i > 2, by: 'boss', at: day(-30) };
   docs[`customers/c${i}/accounts/a${i}`] = { code: 'ACC-' + i, description: 'Main', total: 0, active: true, by: 'boss' };
 });
+docs['suppliers/v1'] = { name: 'Calapan Steel', terms: 30, lastDate: date(-20), active: true, by: 'boss' };
+docs['suppliers/v2'] = { name: 'Metro Builders', active: true, by: 'boss' };
 const by = { by: 'boss', byName: 'Boss' }, line = (i, qty) => ({ pid: 'p' + i, name: docs['products/p' + i].name, qty, cost: docs['products/p' + i].cost });
 docs['borrows/in'] = { dir: 'in', partner: 'Partner Uno', partnerId: 'c3', date: date(-9), due: date(-2), notes: '', lines: [line(1, 5)], ret: {}, paid: {}, open: true, at: day(-9), ...by };
 docs['borrows/out'] = { dir: 'out', partner: 'Partner <b>Dos</b>', partnerId: 'c4', date: date(-3), due: date(5), notes: '', lines: [line(2, 6)], ret: { p2: 2 }, paid: {}, open: true, at: day(-3), ...by };

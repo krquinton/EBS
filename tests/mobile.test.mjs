@@ -2,7 +2,7 @@
 import assert from 'assert/strict';
 import { readFileSync } from 'fs';
 const src = readFileSync(new URL('../ebs/m/logic.js', import.meta.url), 'utf8');
-const { money, newDraft, draftTotal, checkDraft, search, balances, mergeUpdates, unread, checkReturn } = new Function(src + ';return{money,newDraft,draftTotal,checkDraft,search,balances,mergeUpdates,unread,checkReturn}')();
+const { money, newDraft, draftTotal, checkDraft, search, balances, mergeUpdates, unread, checkReturn, addDays } = new Function(src + ';return{money,newDraft,draftTotal,checkDraft,search,balances,mergeUpdates,unread,checkReturn,addDays}')();
 
 assert.equal(money('1,250'), 125000); assert.equal(money(' 1 250.50 '), 125050); assert.equal(money(''), 0); assert.equal(money(undefined), 0);
 for (const bad of ['abc', '1.2.3', '-', '5x']) assert.ok(Number.isNaN(money(bad)), bad);
@@ -35,4 +35,5 @@ assert.equal(mergeUpdates([], Array.from({ length: 30 }, (_, i) => ({ id: 'x' + 
 assert.equal(unread([{ at: 5, by: 'a' }, { at: 5, by: 'me' }, { at: 1, by: 'a' }], 2, 'me'), 1);
 for (const q of [0, 1.5, 4, NaN]) assert.ok(checkReturn({ dir: 'in', left: 3, stock: 9 }, q));
 assert.ok(checkReturn({ dir: 'in', left: 3, stock: 2 }, 3)); assert.equal(checkReturn({ dir: 'out', left: 3, stock: 0 }, 3), ''); assert.ok(checkReturn({ dir: 'out', left: 0, stock: 5 }, 1));
+assert.equal(addDays('2026-12-22', 30), '2027-01-21'); assert.equal(addDays('2026-12-22', 0), ''); assert.equal(addDays('', 30), ''); // terms 0 = no due date, as on the desktop
 console.log('mobile checks passed');
