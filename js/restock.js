@@ -13,20 +13,9 @@ async function postRest(){
   if(!g('r_sup'))return uiAlert('Supplier is required.');
   const other=toC(g('r_other')),del=toC(g('r_del')),charges=other+del,sub=lines.reduce((a,l)=>a+l.qty*l.cost,0),total=sub+charges;
   if(!(charges>=0))return uiAlert('Invalid charges.');
-  let left=charges;lines.forEach((l,i)=>{l.alloc=i===lines.length-1?left:(sub?Math.round(charges*l.qty*l.cost/sub):0);left-=l.alloc});
   if(!await uiConfirm(`Post restock for ${peso(total)}?`))return;
-  const r=transactionRef('restocks'),bt=fs.batch();
-  lines.forEach(l=>{
-    l.oldCost=P[l.pid].cost||0;l.oldPrice=P[l.pid].price||0;l.oldBase=basePrice(P[l.pid]);
-    const landed=l.qty*l.cost+l.alloc,have=Math.max(0,stk(l.pid)),avg=Math.round((have*(P[l.pid].cost||0)+landed)/(have+l.qty));l.landedUnit=Math.round(landed/l.qty);
-    bt.set(nid('movements'),{pid:l.pid,qty:l.qty,type:'RESTOCK',ref:r.id,date,by:me.uid,byName:me.name,cost:l.landedUnit,at:TS});
-    const up={cost:avg,base:l.cost,stock:inc(l.qty)};if(l.np!==null)Object.assign(up,{price:l.np,priceWas:l.oldPrice,priceAt:today()});bt.update(fs.doc('products/'+l.pid),up);
-    bt.set(nid('priceHistory'),{pid:l.pid,type:'COST',old:P[l.pid].cost||0,new:avg,by:me.uid,byName:me.name,src:'Restock',ref:r.id,at:TS});
-    if(l.cost!==l.oldBase)bt.set(nid('priceHistory'),{pid:l.pid,type:'BASE',old:l.oldBase,new:l.cost,by:me.uid,byName:me.name,src:'Restock',ref:r.id,at:TS});
-    if(l.np!==null)bt.set(nid('priceHistory'),{pid:l.pid,type:'SELLING',old:P[l.pid].price||0,new:l.np,by:me.uid,byName:me.name,src:'Restock',ref:r.id,at:TS});
-  });
-  bt.set(r,{date,supplier:g('r_sup'),ref:g('r_ref'),notes:g('r_notes'),lines,subtotal:sub,other,delivery:del,total,by:me.uid,byName:me.name,at:TS});
+  const {bt,meta}=buildRestock({date,supplier:g('r_sup'),ref:g('r_ref'),notes:g('r_notes'),other,delivery:del,lines});
   $('#pb').disabled=true;
-  if(await send(bt,'Restock posted successfully.',{col:'restocks',id:r.id,label:`Restock ${g('r_sup')} · ${peso(total)}`}))closeM();else $('#pb').disabled=false;
+  if(await send(bt,'Restock posted successfully.',meta))closeM();else $('#pb').disabled=false;
 }
 

@@ -123,9 +123,8 @@ async function saveAdjust(e){
 }
 async function editPrice(id){
   const v=await uiPrompt('New selling price ₱',pe(P[id].price));if(v===null)return;const n=toC(v);if(!(n>=0))return uiAlert('Invalid price');if(n===P[id].price)return;
-  const why=await uiPrompt('Reason (for example, supplier increase or promo)')||'',bt=fs.batch();
-  bt.update(fs.doc('products/'+id),{price:n,priceWas:P[id].price||0,priceAt:today()});bt.set(nid('priceHistory'),{pid:id,type:'SELLING',old:P[id].price,new:n,src:'Manual',reason:why,by:me.uid,byName:me.name,at:TS});
-  aud(bt,'PRICE_CHANGE','products',id,{price:P[id].price},{price:n},why);send(bt,'Price updated.');
+  const why=await uiPrompt('Reason (for example, supplier increase or promo)')||'';
+  send(buildPrice(id,n,why).bt,'Price updated.');
 }
 async function editCost(id){
   const v=await uiPrompt('New average cost ₱ (manual adjustment, e.g. additional expenses)',pe(P[id].cost||0));if(v===null)return;const n=toC(v);if(!(n>=0))return uiAlert('Invalid cost');if(n===(P[id].cost||0))return;
