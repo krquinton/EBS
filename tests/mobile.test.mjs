@@ -1,0 +1,38 @@
+// Run from the repo root: node tests/mobile.test.mjs
+import assert from 'assert/strict';
+import { readFileSync } from 'fs';
+const src = readFileSync(new URL('../ebs/m/logic.js', import.meta.url), 'utf8');
+const { money, newDraft, draftTotal, checkDraft, search, balances, mergeUpdates, unread, checkReturn } = new Function(src + ';return{money,newDraft,draftTotal,checkDraft,search,balances,mergeUpdates,unread,checkReturn}')();
+
+assert.equal(money('1,250'), 125000); assert.equal(money(' 1 250.50 '), 125050); assert.equal(money(''), 0); assert.equal(money(undefined), 0);
+for (const bad of ['abc', '1.2.3', '-', '5x']) assert.ok(Number.isNaN(money(bad)), bad);
+
+const d = newDraft('s', '2026-12-22', { date: '2026-12-20', mode: 'Check', who: 'X' });
+assert.equal(d.date, '2026-12-20'); assert.equal(d.mode, 'Check'); assert.equal(d.who, ''); assert.deepEqual(d.lines, []);
+assert.equal(newDraft('s', '2026-12-22').date, '2026-12-22'); assert.equal(newDraft('s', '2026-12-22').mode, 'Cash');
+assert.equal(draftTotal({ k: 'r', lines: [{ qty: '2', price: '250' }], del: '1,000', other: '' }), 150000);
+assert.equal(draftTotal({ k: 's', lines: [{ qty: '', price: '250' }, { qty: '3', price: 'x' }] }), 0);
+
+const sale = { k: 's', date: '2026-12-22', mode: 'Cash', who: 'A', notes: '', lines: [{ pid: 'p', qty: '1', price: '5' }] }, plenty = () => 99;
+assert.deepEqual(checkDraft(sale, plenty), {});
+assert.ok(checkDraft({ ...sale, who: ' ' }, plenty).who); assert.ok(checkDraft({ ...sale, lines: [] }, plenty).lines);
+for (const line of [{ qty: '0', price: '5' }, { qty: '1.5', price: '5' }, { qty: '', price: '5' }, { qty: '1', price: 'abc' }, { qty: '1', price: '-5' }]) assert.ok(checkDraft({ ...sale, lines: [{ pid: 'p', ...line }] }, plenty).lines, JSON.stringify(line));
+assert.ok(checkDraft({ ...sale, mode: 'Lost', notes: ' ' }, plenty).notes); assert.deepEqual(checkDraft({ ...sale, mode: 'Lost', notes: 'nabasag' }, plenty), {});
+assert.deepEqual(checkDraft(sale, () => 0), {}); // over stock is allowed for a sale, with a reason asked later
+const stockIn = { ...sale, k: 'r', del: '', other: '' };
+assert.ok(checkDraft({ ...stockIn, del: 'x' }, plenty).charges); assert.ok(checkDraft({ ...stockIn, lines: [{ pid: 'p', qty: '1', price: '5', np: 'x' }] }, plenty).lines);
+const lend = { k: 'bo', date: '2026-12-22', due: '', who: 'Store', lines: [{ pid: 'p', qty: '4' }] };
+assert.ok(checkDraft(lend, () => 3).lines); assert.deepEqual(checkDraft(lend, () => 4), {}); assert.deepEqual(checkDraft({ ...lend, k: 'bi' }, () => 3), {});
+assert.ok(checkDraft({ ...lend, due: '2026-12-01' }, plenty).due);
+
+const P = { bar10: { name: 'Deformed bar 10mm', sku: 'DB10' }, bar12: { name: 'Deformed bar 12mm', sku: 'DB12' } }, ids = ['bar10', 'bar12'];
+assert.deepEqual(search('10MM bar', ids, P), ['bar10']); assert.deepEqual(search('db12', ids, P), ['bar12']); assert.deepEqual(search(' ', ids, P), ids);
+
+assert.deepEqual(balances([{ qty: -2 }, { qty: 30 }, { qty: -5 }], 86).map(r => r.bal), [86, 88, 58]);
+const ups = mergeUpdates([{ id: 'a', at: 1 }, { id: 'b', at: 3 }], [{ id: 'b', at: 3, reason: 'new' }, { id: 'c', at: 5 }]);
+assert.deepEqual(ups.map(u => u.id), ['c', 'b', 'a']); assert.equal(ups[1].reason, 'new');
+assert.equal(mergeUpdates([], Array.from({ length: 30 }, (_, i) => ({ id: 'x' + i, at: i }))).length, 20);
+assert.equal(unread([{ at: 5, by: 'a' }, { at: 5, by: 'me' }, { at: 1, by: 'a' }], 2, 'me'), 1);
+for (const q of [0, 1.5, 4, NaN]) assert.ok(checkReturn({ dir: 'in', left: 3, stock: 9 }, q));
+assert.ok(checkReturn({ dir: 'in', left: 3, stock: 2 }, 3)); assert.equal(checkReturn({ dir: 'out', left: 3, stock: 0 }, 3), ''); assert.ok(checkReturn({ dir: 'out', left: 0, stock: 5 }, 1));
+console.log('mobile checks passed');
