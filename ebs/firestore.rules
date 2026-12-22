@@ -10,6 +10,10 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function readSales() { return can('sales') || can('saleAdmin') || can('reports') || can('customers') || can('archive') || can('analytics'); }
 
+    function cashier() { return can('expenses') || can('payroll'); }
+    // The store's day in Manila (UTC+8). d is "YYYY-MM-DD".
+    function isToday(d) { let p = d.split('-'); return timestamp.date(int(p[0]), int(p[1]), int(p[2])) == (request.time + duration.value(8, 'h')).date(); }
+
     match /users/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || sup());
       allow create: if request.resource.data.role in ['superadmin','admin','inventory','encoder'] && (sup() ||
@@ -76,7 +80,7 @@ service cloud.firestore {
         (type() == 'RESTOCK_REVERSAL' && can('reverse')));
     }
     match /sales/{id} {
-      allow read: if readSales();
+      allow read: if readSales() || cashier();
       allow create: if can('sales') && mine() && request.resource.data.total is number && request.resource.data.lines is list && request.resource.data.lines.size() > 0;
       // Edit, reverse and delete (immutable: by, byName, at)
       allow update: if can('saleAdmin') && !changed().hasAny(['by','byName','at']);
@@ -120,8 +124,8 @@ service cloud.firestore {
       allow create: if can('sales') && mine() && request.resource.data.dir in ['in','out'] && request.resource.data.lines is list && request.resource.data.lines.size() > 0;
       allow update: if (can('sales') || can('saleAdmin')) && changed().hasOnly(['ret','paid','open','prices']);
     }
-    match /payments/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number && request.resource.data.amount > 0; }
-    match /returns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number; }
+    match /payments/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number && request.resource.data.amount > 0; }
+    match /returns/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number; }
     match /borrowReturns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.qty is number && request.resource.data.qty > 0; }
     match /stockCounts/{id} { allow read: if can('count'); allow create: if can('count') && mine(); }
     match /auditLogs/{id} { allow read: if can('audit') || can('analytics'); allow create: if act() && mine(); }
@@ -129,6 +133,68 @@ service cloud.firestore {
     match /checks/{id} {
       allow read: if can('analytics');
       allow create, update: if can('analytics') && mine() && request.resource.data.on is bool && (sup() || id.matches('(money|stock)_.*'));
+    }
+
+    // Employees and payroll. Pay is kept apart from names because a rule cannot hide single fields.
+    match /employees/{id} {
+      allow read: if can('hours') || can('request') || cashier();
+      allow create: if can('payroll') && mine() && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.type in ['Regular','Reliever'];
+      allow update: if can('payroll') && changed().hasOnly(['name','type','active','saving']);
+    }
+    match /employeePay/{id} {
+      allow read: if can('payroll');
+      allow create, update: if can('payroll') && request.resource.data.rate is number && request.resource.data.rate > 0 && request.resource.data.ipon is number && request.resource.data.ipon >= 0;
+    }
+    // open = not paid yet. Hours change only while a week is open; paying closes it and undoing opens it again.
+    match /timesheets/{week} {
+      function after() { return request.resource.data; }
+      allow read: if can('hours') || can('payroll');
+      allow create: if (can('hours') || can('payroll')) && mine() && after().open == true && after().week == week;
+      allow update: if (can('hours') || can('payroll')) && mine() && resource.data.open == true && after().open == true && changed().hasOnly(['hrs','saved','saves','by','byName','at']);
+      allow update: if can('payroll') && changed().hasOnly(['open']);
+    }
+    match /cashAdvances/{id} {
+      allow read: if cashier();
+      allow create: if cashier() && mine() && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.left == request.resource.data.amount && request.resource.data.open == true;
+      allow update: if can('payroll') && changed().hasOnly(['left','open','undone']) && request.resource.data.left >= 0 && request.resource.data.left <= resource.data.amount;
+    }
+    // Saved pay (Ipon): plus when a payroll is saved, minus when it is released.
+    match /savings/{id} {
+      allow read: if can('payroll');
+      allow create: if can('payroll') && mine() && request.resource.data.amount is number;
+      allow update: if can('payroll') && resource.data.get('undone', false) == false && changed().hasOnly(['undone']);
+    }
+    match /payrolls/{id} {
+      function week() { return /databases/$(db)/documents/timesheets/$(request.resource.data.week); }
+      allow read: if can('payroll');
+      // Only an open week can be paid, and paying closes it, so a week is never paid twice.
+      allow create: if can('payroll') && mine() && get(week()).data.open == true && getAfter(week()).data.open == false;
+      allow update: if can('payroll') && resource.data.undone == false && request.resource.data.undone == true && changed().hasOnly(['undone','undoneWhy','undoneByName','undoneAt']);
+    }
+    // Asking for money. A waiting request is not an expense yet.
+    match /cashRequests/{id} {
+      function ask() { return request.resource.data; }
+      allow read: if can('expenses') || (act() && resource.data.by == request.auth.uid);
+      allow create: if can('request') && mine() && ask().status == 'pending' && ask().type in ['CA','EXP'] && ask().amount is number && ask().amount > 0;
+      allow update: if act() && resource.data.by == request.auth.uid && resource.data.status == 'pending' && ask().status == 'cancelled' && changed().hasOnly(['status']);
+      allow update: if can('expenses') && resource.data.status == 'pending' && changed().hasOnly(['status','ok','why','ansByName','ansAt'])
+        && (ask().status == 'rejected' || (ask().status == 'approved' && ask().ok > 0 && ask().ok <= resource.data.amount && existsAfter(/databases/$(db)/documents/expenses/$(id))));
+    }
+    // fromSales = the part taken from daily sales cash. Cancelling adds an opposite entry with the id <expense>_x.
+    match /expenses/{id} {
+      function e() { return request.resource.data; }
+      function path(x) { return /databases/$(db)/documents/expenses/$(x); }
+      function spends() { return e().amount > 0 && e().fromSales >= 0 && e().fromSales <= e().amount && !('rev' in e()); }
+      function cancels() { return id == e().rev + '_x' && getAfter(path(e().rev)).data.undone == true && e().amount == -getAfter(path(e().rev)).data.amount && e().fromSales == -getAfter(path(e().rev)).data.fromSales; }
+      allow read: if cashier() || can('reports');
+      allow create: if cashier() && mine() && isToday(e().date) && !exists(/databases/$(db)/documents/cashDays/$(e().date)) && (spends() || cancels());
+      allow update: if cashier() && resource.data.undone == false && e().undone == true && changed().hasOnly(['undone']) && existsAfter(path(id + '_x'));
+    }
+    // A closed day. Only today can be closed or opened again; the audit log keeps the figures.
+    match /cashDays/{date} {
+      allow read: if cashier();
+      allow create: if can('expenses') && mine() && date == request.resource.data.date && isToday(date) && request.resource.data.count >= 0 && request.resource.data.taken >= 0;
+      allow delete: if can('expenses') && isToday(date);
     }
     match /syncConflicts/{id} {
       allow read: if can('audit') || (act() && resource.data.by == request.auth.uid);

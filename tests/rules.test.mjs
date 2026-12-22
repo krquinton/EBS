@@ -12,6 +12,7 @@ const enc = v => typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'nu
 const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
 const commit = async (u, writes) => (await fetch(`${B}:commit`, { method: 'POST', headers: head(u), body: JSON.stringify({ writes }) })).status;
 const set = (path, data) => ({ update: { name: `${N}/${path}`, fields: fields(data) } });
+const del = path => ({ delete: `${N}/${path}` });
 const upd = (path, data) => ({ ...set(path, data), updateMask: { fieldPaths: Object.keys(data) }, currentDocument: { exists: true } });
 const list = async (u, path) => (await fetch(`${B}/${path}`, { headers: head(u) })).status;
 
@@ -34,7 +35,7 @@ const ops = {
   'record payment': [u => commit(u, [set(id('payments'), { amount: 1, by: u })]), 'sales'],
   'update paid': [up('sales/s', { paid: '*' }), 'sales', 'saleAdmin'],
   'edit sale': [up('sales/s', { notes: '~' }), 'saleAdmin'], 'void sale': [up('sales/s', { rev: '~' }), 'saleAdmin'],
-  'read sales': [u => list(u, 'sales'), ...readers], 'read payments': [u => list(u, 'payments'), ...readers], 'read customers': [u => list(u, 'customers'), ...readers],
+  'read sales': [u => list(u, 'sales'), ...readers, 'expenses', 'payroll'], 'read payments': [u => list(u, 'payments'), ...readers, 'expenses', 'payroll'], 'read customers': [u => list(u, 'customers'), ...readers],
   'add customer': [u => commit(u, [set(id('customers'), { name: 'n', by: u })]), 'customers'], 'edit customer': [up('customers/c', { name: '~' }), 'customers'],
   'edit customer TIN': [up('customers/c', { tin: '~' }), 'customers'],
   'mark partner store': [up('customers/c', { partner: true, name: '~' }), 'customers'],
@@ -68,8 +69,35 @@ const ops = {
   'cost history, other source': [u => commit(u, [set(id('priceHistory'), { type: 'COST', src: 'Manual', by: u })]), 'price', 'cost', 'restock', 'products', 'reverse'],
   'read checks': [u => list(u, 'checks'), 'analytics'], 'check stock problem': [u => commit(u, [set('checks/stock_low_a', { on: true, by: u })]), 'analytics'], 'check money problem': [u => commit(u, [set('checks/money_debt_a', { on: true, by: u })]), 'analytics'],
   'check staff problem': [u => commit(u, [set('checks/staff_cancel_a', { on: true, by: u })])], 'check under another name': [u => commit(u, [set('checks/stock_low_b', { on: true, by: 'x' })])],
+  // employees, payroll, requests and expenses
+  'read employees': [u => list(u, 'employees'), 'hours', 'request', 'payroll', 'expenses'], 'read pay': [u => list(u, 'employeePay'), 'payroll'], 'read payrolls': [u => list(u, 'payrolls'), 'payroll'], 'read saved pay': [u => list(u, 'savings'), 'payroll'],
+  'read hours': [u => list(u, 'timesheets'), 'hours', 'payroll'], 'read cash advances': [u => list(u, 'cashAdvances'), 'payroll', 'expenses'], 'read all requests': [u => list(u, 'cashRequests'), 'expenses'],
+  'read expenses': [u => list(u, 'expenses'), 'expenses', 'payroll', 'reports'], 'read closed days': [u => list(u, 'cashDays'), 'expenses', 'payroll'],
+  'add employee': [u => commit(u, [set(id('employees'), { name: 'n', type: 'Regular', by: u })]), 'payroll'], 'edit employee': [up('employees/e', { name: '~' }), 'payroll'], 'change pay rate': [up('employeePay/e', { rate: '*' }), 'payroll'],
+  'saved pay below zero': [up('employeePay/e', { ipon: -1 })],
+  'save hours, new week': [u => { const w = id('timesheets'); return commit(u, [set(w, { week: w.slice(11), open: true, by: u })]) }, 'hours', 'payroll'],
+  'save hours, open week': [u => commit(u, [upd('timesheets/open', { saved: 's' + ++seq, by: u })]), 'hours', 'payroll'], 'save hours, paid week': [u => commit(u, [upd('timesheets/paid', { saved: 's' + ++seq, by: u })])],
+  'pay a week': [async u => { const w = id('timesheets'); await commit('root', [set(w, { week: w.slice(11), open: true })]); return commit(u, [set(id('payrolls'), { week: w.slice(11), undone: false, by: u }), upd(w, { open: false })]) }, 'payroll'],
+  'pay a week twice': [u => commit(u, [set(id('payrolls'), { week: 'paid', undone: false, by: u }), upd('timesheets/paid', { open: false })])], 'pay without closing the week': [u => commit(u, [set(id('payrolls'), { week: 'open', undone: false, by: u })])],
+  'rewrite a payroll': [up('payrolls/r', { lines: '~' })],
+  'record cash advance': [u => commit(u, [set(id('cashAdvances'), { emp: 'e', amount: 5, left: 5, open: true, by: u })]), 'payroll', 'expenses'], 'collect cash advance': [up('cashAdvances/a', { left: '*' }), 'payroll'], 'raise cash advance': [up('cashAdvances/a', { left: 1e9 })],
+  'send request': [u => commit(u, [set(id('cashRequests'), { type: 'CA', amount: 5, status: 'pending', by: u })]), 'request'], 'send approved request': [u => commit(u, [set(id('cashRequests'), { type: 'CA', amount: 5, status: 'approved', ok: 5, by: u })])],
+  'approve request': [u => answer(u, { status: 'approved', ok: 4 }, 4), 'expenses'], 'approve more than asked': [u => answer(u, { status: 'approved', ok: 6 }, 6)], 'approve without an expense': [u => answer(u, { status: 'approved', ok: 4 })],
+  'reject request': [u => answer(u, { status: 'rejected', why: 'x' }), 'expenses'], "take back someone else's request": [u => answer(u, { status: 'cancelled' })],
+  'add expense': [u => commit(u, [exp(id('expenses'), { by: u })]), 'expenses', 'payroll'], 'expense dated yesterday': [u => commit(u, [exp(id('expenses'), { by: u, date: '2020-01-01' })])],
+  'expense, too much from sales': [u => commit(u, [exp(id('expenses'), { by: u, fromSales: 6 })])], 'negative expense': [u => commit(u, [exp(id('expenses'), { by: u, amount: -5, fromSales: -5 })])],
+  'cancel expense': [async u => { const p = id('expenses'); await commit('root', [exp(p, { by: 'x' })]); return commit(u, [upd(p, { undone: true }), exp(p + '_x', { by: u, amount: -5, fromSales: -2, rev: p.slice(9) })]) }, 'expenses', 'payroll'],
+  'cancel for a different amount': [async u => { const p = id('expenses'); await commit('root', [exp(p, { by: 'x' })]); return commit(u, [upd(p, { undone: true }), exp(p + '_x', { by: u, amount: -5, fromSales: -4, rev: p.slice(9) })]) }],
+  'rewrite expense': [up('expenses/x', { amount: '*' })],
+  'close and reopen today': [async u => { const c = await commit(u, [shut(u)]); if (c !== 200) return c; return commit(u, [del('cashDays/' + day)]) }, 'expenses'],
+  'close another day': [u => commit(u, [set('cashDays/2020-01-01', { date: '2020-01-01', count: 1, taken: 1, by: u })])],
   'list users': [u => list(u, 'users')], 'edit another user': [up('users/none', { active: true })], 'create user': [u => commit(u, [set(id('users'), { role: 'encoder' })])],
 };
+const day = new Date(Date.now() + 288e5).toISOString().slice(0, 10), exp = (path, more) => set(path, { date: day, cat: 'Gas', amount: 5, fromSales: 2, undone: false, ...more });
+const shut = u => set('cashDays/' + day, { date: day, count: 1, taken: 1, by: u });
+const answer = async (u, data, amount) => { const p = id('cashRequests'); await commit('root', [set(p, { type: 'EXP', amount: 5, status: 'pending', by: 'x' })]); return commit(u, [upd(p, data), ...(amount ? [exp('expenses/' + p.slice(13), { by: u, amount })] : [])]) };
+await commit('root', [set('employees/e', { name: 'e', type: 'Regular', active: true, by: 'x' }), set('employeePay/e', { rate: 5, ipon: 0 }), set('timesheets/open', { week: 'open', open: true }), set('timesheets/paid', { week: 'paid', open: false }), set('payrolls/r', { week: 'paid', undone: false, by: 'x' }),
+  set('cashAdvances/a', { amount: 1e8, left: 1, open: true, by: 'x' }), exp('expenses/x', { by: 'x' })]);
 const only = Object.fromEntries(keys.map(k => [k, Object.fromEntries(keys.map(x => [x, x === k]))]));
 await commit('root', [
   ...keys.map(k => set('users/only_' + k, { role: 'encoder', active: true, perms: only[k] })),
@@ -95,6 +123,20 @@ check('superadmin can demote another superadmin', await commit('boss', [upd('use
 check('superadmin can check staff problems', await commit('boss', [set('checks/staff_cancel_a', { on: true, by: 'boss' })]), true);
 check('unknown role rejected', await commit('boss', [upd('users/encoder', { role: 'god' })]), false);
 check('sale cannot be recorded under another name', await commit('boss', [set('sales/fake', { total: 1, lines: [1], by: 'encoder' })]), false);
+// a requester's own requests
+await commit('root', [set('cashRequests/mine', { type: 'EXP', amount: 5, status: 'pending', by: 'encoder' }), set('cashRequests/done', { type: 'EXP', amount: 5, status: 'approved', ok: 5, by: 'encoder' })]);
+const own = async (u, by) => (await fetch(`${B}:runQuery`, { method: 'POST', headers: head(u), body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'cashRequests' }], where: { fieldFilter: { field: { fieldPath: 'by' }, op: 'EQUAL', value: { stringValue: by } } } } }) })).status;
+check('encoder reads own requests', await own('encoder', 'encoder'), true); check("encoder reads another person's requests", await own('encoder', 'boss'), false);
+check('encoder cannot approve own request', await commit('encoder', [upd('cashRequests/mine', { status: 'approved', ok: 5 })]), false);
+check('encoder takes back own request', await commit('encoder', [upd('cashRequests/mine', { status: 'cancelled' })]), true);
+check('encoder cannot take back an answered request', await commit('encoder', [upd('cashRequests/done', { status: 'cancelled' })]), false);
+check('request cannot be approved twice', await commit('boss', [upd('cashRequests/done', { status: 'approved', ok: 4 }), exp('expenses/done', { by: 'boss' })]), false);
+// a closed day takes no more expenses
+await commit('root', [shut('x')]); check('no expense after closing', await commit('boss', [exp('expenses/late', { by: 'boss' })]), false); await commit('root', [del('cashDays/' + day)]);
+// the biggest payroll: 40 employees, all with an advance and all saving
+const team = [...Array(40).keys()]; await commit('root', [set('timesheets/big', { week: 'big', open: true }), ...team.flatMap(i => [set('employees/b' + i, { name: 'n', type: 'Regular', by: 'x' }), set('employeePay/b' + i, { rate: 5, ipon: 0 }), set('cashAdvances/b' + i, { amount: 5, left: 5, open: true, by: 'x' })])]);
+check('payroll of 40', await commit('admin', [set('payrolls/big', { week: 'big', undone: false, by: 'admin' }), upd('timesheets/big', { open: false }), exp('expenses/big', { by: 'admin' }), set('auditLogs/big', { by: 'admin' }), ...team.flatMap(i => [upd('employees/b' + i, { saving: true }), upd('employeePay/b' + i, { ipon: 5, saves: true }), upd('cashAdvances/b' + i, { left: 0, open: false }), set('savings/b' + i, { amount: 5, by: 'admin' })])]), true);
+check('undo a payroll once', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'x' }), upd('timesheets/big', { open: true })]), true); check('undo a payroll twice', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'y' })]), false);
 // biggest batches the app sends: a 100-product import and a 60-line sale
 check('100-product import', await commit('inventory', Array.from({ length: 100 }, (_, i) => [set(`products/i${i}`, { name: 'n', price: 1, cost: 1, stock: 1 }), set(`priceHistory/a${i}`, { by: 'inventory' }), set(`priceHistory/b${i}`, { by: 'inventory' }), set(`movements/i${i}`, { type: 'OPENING', qty: 1, by: 'inventory' })]).flat()), true);
 check('60-line sale', await commit('admin', [set('sales/big', { total: 1, lines: [1], by: 'admin' }), ...Array.from({ length: 60 }, (_, i) => [set(`movements/s${i}`, { type: 'SALE', qty: -1, by: 'admin' }), upd(`products/i${i}`, { stock: 0 })]).flat()]), true);

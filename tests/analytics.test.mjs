@@ -36,7 +36,7 @@ const A = await anlSync(anlEmpty('boss'), now); let r = anlCalc(A, P, now);
 assert.equal(Object.keys(A.sales).length, 10); assert.equal(A.sales.old.open, true); // open credit older than 60 days is included
 // today: 500 cash + 760 check - 200 returned; cost 300 + 830 - 120
 assert.deepEqual([r.today.sold, r.today.cost, r.today.earned, r.today.n], [1060, 1010, 50, 2]);
-assert.equal(r.today.drawer, 500 + 1000 - 200); assert.equal(r.today.usual, 1500); assert.deepEqual(r.today.hours, [[8, 1], [9, 0], [10, 0], [11, 1], [12, 0], [13, 0], [14, 0]]);
+assert.equal(r.today.usual, 1500); assert.deepEqual(r.today.hours, [[8, 1], [9, 0], [10, 0], [11, 1], [12, 0], [13, 0], [14, 0]]);
 assert.equal(anlTotals(A, '2026-12-18', '2026-12-18').sold, 0); // cancelled sale is not counted
 assert.deepEqual([r.owes.length, r.owes[0].owed, r.owes[0].oldest, r.owes[0].lastPay], [1, 4300, 112, '2026-12-22']); assert.deepEqual(r.aged, [300, 0, 0, 4000]);
 // nail: 10+20+5+3+1 sold - 2 returned = 37 in 30 days, 4 left

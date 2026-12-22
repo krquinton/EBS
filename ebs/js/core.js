@@ -11,7 +11,7 @@ const $=s=>document.querySelector(s),C=n=>fs.collection(n),nid=n=>fs.collection(
 const uuid=()=>globalThis.crypto?.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
 const transactionRef=n=>fs.collection(n).doc(uuid());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const peso=c=>'₱'+(c/100).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const peso=c=>(c<0?'-₱':'₱')+(Math.abs(c)/100).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 const toC=v=>Math.round(parseFloat(v||0)*100),pe=c=>(c/100).toFixed(2);
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
 const dk=s=>s.toUpperCase().replace(/[\/\s]/g,'_');
@@ -35,10 +35,14 @@ const PERMS=[ // key, label, roles that have it by default
  ['supplierPay','Pay suppliers, 2307 and bank details','admin'],
  ['archive','Archive customers, accounts and suppliers','admin'],
  ['audit','Audit log and resolving sync conflicts','admin'],
- ['analytics','Analytics','admin']];
+ ['analytics','Analytics','admin'],
+ ['payroll','Employees, payroll, cash advances and saved pay','admin'],
+ ['hours','Enter work hours','admin'],
+ ['request','Request a cash advance or expense','encoder admin'],
+ ['expenses','Approve requests, expenses and closing the day','admin']];
 const defaultPerms=role=>Object.fromEntries(PERMS.map(([k,,r])=>[k,role==='superadmin'||r.split(' ').includes(role)]));
 const can=(...keys)=>me.role==='superadmin'||keys.some(k=>me.perms?.[k]===true);
-const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],users:[]};
+const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],expenses:['expenses'],employees:['payroll'],users:[]};
 const canPage=p=>!PAGE_PERMS[p]||can(...PAGE_PERMS[p]);
 const canSeeSales=()=>can('sales','saleAdmin','reports');
 const stk=i=>P[i]?.stock||0;

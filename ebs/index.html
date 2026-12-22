@@ -38,13 +38,15 @@
 </div>
 <div class="nav-g" role="group" aria-label="Admin"><b aria-hidden="true">Admin</b>
 <a href="#" data-p="reports" onclick="go('reports');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18h17M9 17v-5M13 17V8M17 17v-7"/></svg><span>Reports</span></a>
+<a href="#" data-p="expenses" onclick="go('expenses');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM6.5 12h.1M17.5 12h.1"/><circle cx="12" cy="12" r="2.5"/></svg><span>Expenses</span></a>
+<a href="#" data-p="employees" onclick="go('employees');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM9 7V4h6v3M6 17a3 3 0 0 1 6 0M15 11h3M15 15h3"/><circle cx="9" cy="12" r="1.7"/></svg><span>Employees</span></a>
 <a href="#" data-p="conflicts" onclick="go('conflicts');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17v.1"/></svg><span>Sync Conflicts</span></a>
 <a href="#" data-p="audit" onclick="go('audit');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span>Audit Log</span></a>
 <a href="#" data-p="analytics" onclick="go('analytics');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 15l5-5 4 3 7-8M15 5h5v5"/></svg><span>Analytics</span></a>
 <a id="nu" href="#" data-p="users" onclick="go('users');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6zM8.5 16.5a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="10" r="2"/></svg><span>Users</span></a>
 </div>
 </nav></aside>
-<section><header><span class="hl"><button id="navBtn" type="button" aria-label="Sidebar" aria-controls="nav" title="Collapse or expand sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg></button><span id="net"></span></span><span><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span></header>
+<section><header><span class="hl"><button id="navBtn" type="button" aria-label="Sidebar" aria-controls="nav" title="Collapse or expand sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg></button><span id="net"></span></span><span class="hr"><button id="bell" type="button" aria-controls="panel" hidden onclick="setBell(!BELL)"></button><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span><div id="panel" hidden></div></header>
 <div id="main"></div></section></div>
 <div id="md"></div>
 <div id="uiDialog" aria-live="polite"></div>
@@ -56,6 +58,7 @@
 <script src="js/core.js"></script>
 <script src="js/outbox.js"></script>
 <script src="js/post.js"></script>
+<script src="js/pay.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/products.js"></script>
 <script src="js/sales.js"></script>
@@ -68,5 +71,7 @@
 <script src="js/suppliers.js"></script>
 <script src="js/analytics-data.js"></script>
 <script src="js/analytics.js"></script>
+<script src="js/expenses.js"></script>
+<script src="js/payroll.js"></script>
 <script src="js/main.js"></script>
 </body></html>

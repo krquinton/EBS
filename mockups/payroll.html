@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBS employees, payroll and expenses mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ebs/css/style.css">
+<style>
+.mock-note{margin:0;padding:8px 20px;background:#27263b;color:#fff;font-size:13px;display:flex;gap:8px 16px;justify-content:center;align-items:center;flex-wrap:wrap}
+.mock-note a{color:#fff;font-weight:700}.mock-note button{background:none;color:#fff;padding:5px 10px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--b);margin-bottom:18px;overflow-x:auto}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:11px 14px;color:var(--m);white-space:nowrap}
+.tabs [aria-selected=true]{color:var(--p);border-color:var(--p)}
+td small,.sub{display:block;color:var(--m);font-size:12px}td,th{font-variant-numeric:tabular-nums}
+.bar{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.bar p{margin:0;flex:1 1 260px}
+.note{border-radius:14px;padding:12px 16px;margin:0 0 16px}.note.lo b{color:inherit}
+.pay input{width:96px;min-height:36px;padding:6px 9px;text-align:right}
+.pay td,.pay th{padding:11px 10px}.pay tfoot th{font-size:13px;color:var(--t)}.pay .net{font-weight:700;font-size:14px;color:var(--t)}.bad{color:var(--r)!important}
+.pay input[aria-invalid=true]{border-color:var(--r)}
+.days{display:flex;gap:3px;margin-top:5px}.days i{font:600 11px/1 'DM Sans',sans-serif;min-width:27px;padding:4px 3px;white-space:nowrap;border-radius:5px;background:#f0f0f6;text-align:center;color:#45465b}.days i.z{background:#ffeaed;color:var(--r)}.days i.q{background:#fff4dc;color:#955e04}
+.mbox.sm{width:min(720px,100%)}.mbox h3{margin:0 0 4px}.mbox h4{margin:16px 0 8px}.mbox .f{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.f output{display:flex;align-items:center;min-height:40px;padding:0 13px;border-radius:12px;background:var(--pl);color:var(--p);font:700 15px 'DM Sans',sans-serif}
+.pay input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--p);display:block;margin:auto}.pay .net .tag{display:block;width:max-content;margin:4px 0 0 auto}
+.wknav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}.wknav b{font:700 17px 'Manrope',sans-serif;min-width:205px;text-align:center}.wknav button{min-height:40px}.wknav label{display:flex;align-items:center;gap:8px;margin-left:auto;color:var(--m);font-size:12px;font-weight:600}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) 130px auto;gap:8px;margin-bottom:8px;align-items:end}.addrow label{display:grid;gap:5px;font-size:12px;font-weight:600;color:var(--m)}
+.slip .days{margin:0 0 10px;flex-wrap:wrap}
+.hrs td,.hrs th{padding:8px 6px;text-align:center}.hrs td:first-child,.hrs th:first-child{text-align:left}.hrs input{width:62px;text-align:center;padding:8px 4px}.hrs input:invalid{border-color:var(--r)}.hrs th button{padding:4px 8px;font-size:11px;margin-top:4px}
+.hr{display:flex;align-items:center;gap:14px}#bell{position:relative;width:44px;height:44px;padding:0;display:grid;place-items:center}#bell svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#bell i{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--r);color:#fff;font:700 12px/20px 'DM Sans',sans-serif}
+#app header{position:relative}#panel{position:absolute;right:24px;top:calc(100% - 6px);width:min(400px,calc(100vw - 40px));max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--b);border-radius:16px;box-shadow:0 18px 50px rgba(22,19,54,.2);z-index:20;padding:16px}#panel h3{margin:0 0 6px}
+.rq{padding:12px 0;border-top:1px solid var(--b)}.rq>div:first-child{display:flex;justify-content:space-between;gap:12px}.rq .acts{display:flex;gap:8px;margin-top:8px}
+.cashbox{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2fr);gap:20px;align-items:center}.cashbox .big{font:700 34px/1.2 'Manrope',sans-serif;letter-spacing:-.04em;display:block;color:var(--t)}.cashbox dl{display:grid;grid-template-columns:1fr auto;gap:7px 16px;margin:0}.cashbox dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.cashbox .t{border-top:1px solid var(--b);padding-top:8px;font-weight:700}
+@media(max-width:700px){.cashbox{grid-template-columns:minmax(0,1fr)}}.seg{display:flex;gap:6px;flex-wrap:wrap}.seg [aria-pressed=true]{background:var(--pl);color:var(--p);border-color:var(--p)}
+.sums{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 14px;color:var(--m)}.sums b{color:var(--t)}
+.end{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px}
+.slips{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin-top:14px}
+.slip{border:1px solid #bbb;border-radius:8px;padding:14px;break-inside:avoid;color:#24243a}.slip p{margin:0 0 8px;font-size:12px;color:#5c6076}.slip dl{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:0;font-size:13px}.slip dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.slip .t{border-top:1px solid #bbb;padding-top:6px;font-weight:700;font-size:15px}.slip footer{margin-top:28px;border-top:1px solid #24243a;padding-top:4px;font-size:12px}
+@media print{.mock-note,#md{display:none!important}}
+</style></head><body>
+<div class="mock-note"><span>Mockup. Sample people and amounts. Pretend today is Saturday, Dec 19.</span><a href="payroll-hours.html" target="_blank">Open the phone app</a><button onclick="resetMock()">Reset</button></div>
+<div id="app"><aside><h1>EBS</h1><nav aria-label="Main"><div class="nav-g"><b>Sales</b>
+<a href="#" data-p="daily" onclick="return goPage('daily')"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg><span>Daily Sales</span></a></div>
+<div class="nav-g"><b>Admin</b>
+<a href="#" data-p="rep" onclick="return goPage('rep')"><svg viewBox="0 0 24 24"><path d="M4 3v18h17M9 17v-5M13 17V8M17 17v-7"/></svg><span>Reports</span></a>
+<a href="#" data-p="exp" onclick="return goPage('exp')"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM6.5 12h.1M17.5 12h.1"/><circle cx="12" cy="12" r="2.5"/></svg><span>Expenses</span></a>
+<a href="#" data-p="emp" onclick="return goPage('emp')"><svg viewBox="0 0 24 24"><path d="M3 7h18v13H3zM9 7V4h6v3M6 17a3 3 0 0 1 6 0M15 11h3M15 15h3"/><circle cx="9" cy="12" r="1.7"/></svg><span>Employees</span></a>
+<a href="#" onclick="return false"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span>Audit Log</span></a>
+<a href="#" onclick="return false"><svg viewBox="0 0 24 24"><path d="M3 20h18M4 15l5-5 4 3 7-8M15 5h5v5"/></svg><span>Analytics</span></a>
+<a href="#" onclick="return false"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6zM8.5 16.5a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="10" r="2"/></svg><span>Users</span></a>
+</div></nav></aside><section><header><span id="net" style="color:var(--g)">Online</span><span class="hr"><button id="bell" onclick="panelOn=!panelOn;drawBell()"></button><span id="who">Admin</span></span><div id="panel" hidden></div></header><div id="main"></div></section></div>
+<div id="md"></div><div id="print"></div><div id="toast" role="status"></div>
+<script src="payroll-data.js"></script>
+<script>
+const H=location.hash.slice(1);let page=['daily','exp','rep'].includes(H)?H:'emp',tab=['pay','adv','sav'].includes(H)?H:'emps',panelOn=false,range='week',edits={}; // edits = typed pay changes, by week then employee, until payroll is paid
+const ED=id=>(edits[WEEK]??={})[id]??={},toWeek=w=>{if(w&&w<=THIS){WEEK=w;page='emp';tab='pay';draw()}};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)};
+const modal=(h,c='sm')=>{$('#md').innerHTML=`<div class="mbox ${c}" role="dialog" aria-modal="true">${h}</div>`;$('#md').classList.add('on');$('#md input,#md button')?.focus()},closeM=()=>{$('#md').classList.remove('on');$('#md').innerHTML=''};
+addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+const nameOf=id=>S.emps.find(e=>e.id===id)?.name||'—',typeTag=t=>`<span class="tag ${t==='Regular'?'ok':'lo'}">${t}</span>`;
+const goPage=p=>{page=p;panelOn=false;draw();scrollTo(0,0);return false};
+function draw(){
+  drawBell();document.querySelectorAll('nav [data-p]').forEach(a=>{a.classList.toggle('on',a.dataset.p===page);a.toggleAttribute('aria-current',a.dataset.p===page)});
+  if($('#md').classList.contains('on'))return;
+  if(page!=='emp')return $('#main').innerHTML={daily:dailyView,exp:expView,rep:repView}[page]();
+  $('#main').innerHTML=`<div class="page-head"><h2>Employees <small>records, payroll, cash advances and saved pay</small></h2>${tab==='emps'?'<button class="p" onclick="empForm()">+ Add employee</button>':tab==='adv'?'<button class="p" onclick="advForm()">+ Add cash advance</button>':''}</div>
+  <div class="tabs" role="tablist">${[['emps','Employees'],['pay','Payroll'],['adv','Cash advances'],['sav','Saved pay (Ipon)']].map(([k,n])=>`<button role="tab" aria-selected="${tab===k}" onclick="tab='${k}';draw()">${n}</button>`).join('')}</div>`+({emps:empsView,pay:payView,adv:advView,sav:savView})[tab]();
+  if(tab==='pay')recalc();
+}
+/* ---------- employees ---------- */
+const empsView=()=>`<div class="card w"><table><thead><tr><th>Name<th>Type<th>Contact<th class="r">Daily rate<th class="r">Hourly rate<th class="r">Weekly contributions<th class="r">Cash advance<th>Actions</tr></thead><tbody>${S.emps.filter(e=>e.active).map(e=>`<tr><td><b>${esc(e.name)}</b><td>${typeTag(e.type)}<td>${esc(e.contact||'—')}<small>${esc(e.email)}</small><td class="r">${peso(e.rate)}<td class="r">${peso(hourly(e.rate))}<td class="r">${govOf(e)?peso(govOf(e)):'—'}<td class="r">${owes(S,e.id)?peso(owes(S,e.id)):'—'}<td><button class="p" onclick="empForm('${e.id}')">Edit</button> <button onclick="archive('${e.id}')">Archive</button></tr>`).join('')||'<tr><td colspan="8">No employees yet. Add the first one to start payroll.</tr>'}</tbody></table></div>`;
+function empForm(id){
+  const e=S.emps.find(x=>x.id===id)||{type:'Regular'},i=(k,l,x='')=>`<label>${l}<input id="f_${k}" value="${esc(e[k]||'')}" ${x}></label>`,m=(k,l)=>`<label>${l}<input id="f_${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${e[k]?pe(e[k]):''}"></label>`;
+  modal(`<h3>${id?'Edit '+esc(e.name):'Add employee'}</h3><form onsubmit="saveEmp(event,'${id||''}')">
+  <h4>Person</h4><div class="f">${i('name','Full name','required')}<label>Type<select id="f_type">${['Regular','Reliever'].map(t=>`<option ${t===e.type?'selected':''}>${t}</option>`).join('')}</select></label>${i('contact','Contact number','inputmode="tel"')}${i('email','Email (optional)','type="email"')}${i('address','Address')}${i('start','Start date','type="date"')}</div>
+  <h4>Pay</h4><div class="f"><label>Daily rate (8 hours)<input id="f_rate" type="number" min="1" step="0.01" inputmode="decimal" required value="${e.rate?pe(e.rate):''}" oninput="$('#hr').value=peso(hourly(toC(this.value)))"></label><label>Hourly rate (computed)<output id="hr">${peso(hourly(e.rate||0))}</output></label></div>
+  <h4>Government numbers</h4><div class="f">${i('sss','SSS')}${i('ph','PhilHealth')}${i('pi','Pag-IBIG')}${i('tin','TIN')}</div>
+  <h4>Deduct every week</h4><div class="f">${m('dSss','SSS')}${m('dPh','PhilHealth')}${m('dPi','Pag-IBIG')}</div>
+  <div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Save employee</button></div></form>`);
+}
+function saveEmp(ev,id){
+  ev.preventDefault();const o={};['name','type','contact','email','address','start','sss','ph','pi','tin'].forEach(k=>o[k]=$('#f_'+k).value.trim());['rate','dSss','dPh','dPi'].forEach(k=>o[k]=toC($('#f_'+k).value));
+  if(id)Object.assign(S.emps.find(e=>e.id===id),o);else S.emps.push({id:'e'+Date.now(),active:true,...o});
+  save();closeM();draw();toast('Employee saved.');
+}
+function archive(id){
+  if(owes(S,id))return modal(`<h3>${esc(nameOf(id))} still has a cash advance</h3><p>Collect or cancel the ${peso(owes(S,id))} balance first, then archive.</p><div class="end"><button class="p" onclick="closeM()">Close</button></div>`);
+  if(ipon(S,id))return modal(`<h3>${esc(nameOf(id))} still has saved pay</h3><p>Release the ${peso(ipon(S,id))} first, then archive.</p><div class="end"><button class="p" onclick="closeM()">Close</button></div>`);
+  if(unpaidWeeks().some(w=>S.sheets[w].hrs[id]?.some(h=>h>0)))return modal(`<h3>${esc(nameOf(id))} has unpaid hours</h3><p>Pay the open payroll first, then archive.</p><div class="end"><button class="p" onclick="closeM()">Close</button></div>`);
+  S.emps.find(e=>e.id===id).active=false;save();draw();toast('Employee archived. Old payrolls are kept.');
+}
+/* ---------- payroll ---------- */
+const dayChips=h=>`<div class="days">${DAYS.map((d,i)=>`<i class="${h?.[i]==null?'q':h[i]?'':'z'}" title="${d}">${d[0]} ${h?.[i]??'?'}</i>`).join('')}</div>`;
+const lines=()=>S.emps.filter(e=>e.active).map(e=>({...lineFor(S,e,WEEK,sum(ED(e.id).adds||[],a=>a.amount),ED(e.id).ca??null),adds:ED(e.id).adds||[],saved:ED(e.id).saved??!!e.saves}));
+const cash=L=>sum(L.filter(l=>!l.saved),l=>l.net),kept=L=>sum(L.filter(l=>l.saved),l=>l.net);
+function payView(){
+  const sh=sheet0(WEEK),miss=DAYS.filter((_,i)=>!sh.saved[i]),done=S.runs[WEEK],other=unpaidWeeks().filter(w=>w!==WEEK);
+  return `<div class="wknav"><button onclick="toWeek(shift(WEEK,-7))" aria-label="Previous week">‹ Previous</button><b>${weekName(WEEK)}</b><button onclick="toWeek(shift(WEEK,7))" ${WEEK===THIS?'disabled':''} aria-label="Next week">Next ›</button>${WEEK===THIS?'':'<button onclick="toWeek(THIS)">This week</button>'}<label>Go to date<input type="date" max="${TODAY}" value="${WEEK}" onchange="this.value&&toWeek(weekOf(this.value))"></label></div>${other.length?`<div class="note lo"><b>Not paid yet:</b> ${other.map(w=>`<button onclick="toWeek('${w}')">${weekName(w)}</button>`).join(' ')}</div>`:''}`+(done?runView(done):`<div class="bar"><p><span class="tag lo">Not paid</span><span class="sub">${WEEK===THIS?'Payout this Saturday':'Past week. It can still be entered and paid.'}</span></p><span>Cash to prepare <b id="tCash"></b><span class="sub">Saved for later <b id="tKept"></b></span></span><button onclick="hoursForm()">Enter or edit hours</button><button class="p" id="payBtn" onclick="askPay()">Pay and close week</button></div>
+  ${miss.length?`<div class="note lo"><b>No hours yet for ${miss.join(', ')}.</b> Enter them here or in the phone app, then payroll can be paid.</div>`:''}
+  <div class="card w pay"><table><thead><tr><th>Pay in cash<th>Employee and hours each day<th class="r">Hours<th class="r">Basic pay<th class="r">Additional pay<th class="r">Contributions<th>Cash advance to deduct<th class="r">Take-home pay</tr></thead><tbody>${lines().map(l=>`<tr data-e="${l.emp}"><td><input type="checkbox" ${l.saved?'':'checked'} aria-label="Pay ${esc(l.name)} in cash" title="Uncheck to save this pay for later" onchange="ED('${l.emp}').saved=!this.checked;recalc()"><td><b>${esc(l.name)}</b> ${l.type==='Reliever'?typeTag(l.type):''}<small>${peso(l.rate)} a day</small>${dayChips(sh.hrs[l.emp])}<td class="r">${l.hours}<td class="r">${peso(l.basic)}<td class="r">${l.add?`<b>${peso(l.add)}</b><small>${l.adds.map(a=>esc(a.note)).join(', ')}</small>`:''}<button onclick="addForm('${l.emp}')" aria-label="${l.add?'Edit':'Add'} additional pay, ${esc(l.name)}">${l.add?'Edit':'+ Add'}</button><td class="r gov"><td>${l.bal?`<input type="number" min="0" step="0.01" max="${pe(l.bal)}" inputmode="decimal" class="ca" aria-label="Cash advance, ${esc(l.name)}" value="${pe(l.ca)}" oninput="edit('${l.emp}','ca',this.value)"><small class="left"></small>`:'—'}<td class="r net"></tr>`).join('')}</tbody><tfoot><tr><th><th>Total<th class="r" id="tH"><th class="r" id="tB"><th class="r" id="tA"><th class="r" id="tG"><th id="tC"><th class="r net" id="tN"></tr></tfoot></table></div>`)+
+  `<h3>Paid payrolls</h3><div class="card w"><table><thead><tr><th>Week<th class="r">Employees<th class="r">Gross pay<th class="r">Deductions<th class="r">Cash paid out<th class="r">Saved<th>Actions</tr></thead><tbody>${Object.values(S.runs).sort((a,b)=>b.week.localeCompare(a.week)).map(r=>`<tr><td>${weekName(r.week)}<td class="r">${r.lines.length}<td class="r">${peso(sum(r.lines,l=>l.gross))}<td class="r">${peso(sum(r.lines,l=>l.gov+l.ca))}<td class="r"><b>${peso(cash(r.lines))}</b><td class="r">${kept(r.lines)?peso(kept(r.lines)):'—'}<td><button onclick="toWeek('${r.week}')">Open</button></tr>`).join('')||'<tr><td colspan="7">No paid payrolls yet.</tr>'}</tbody></table></div>`;
+}
+/* ---------- hours, entered by an Admin ---------- */
+function hoursForm(){
+  const sh=sheet0(WEEK),team=S.emps.filter(e=>e.active);
+  modal(`<h3>Hours, ${weekName(WEEK)}</h3><p>Leave a day blank if it is not finished yet. Use 0 for absent.</p><form onsubmit="saveHours(event)"><div class="w"><table class="hrs"><thead><tr><th>Employee${DAYS.map((d,i)=>`<th>${d}<br><button type="button" onclick="fillDay(${i})" aria-label="Fill blanks for ${d}">Fill</button>`).join('')}</tr></thead><tbody>${team.map(e=>`<tr><td><b>${esc(e.name)}</b>${e.type==='Reliever'?'<small>Reliever</small>':''}${DAYS.map((d,i)=>`<td><input type="number" min="0" max="16" step="0.5" inputmode="decimal" data-h="${e.id}" data-d="${i}" aria-label="${d}, ${esc(e.name)}" value="${sh.hrs[e.id]?.[i]??''}">`).join('')}</tr>`).join('')}</tbody></table></div><p class="sub">Fill puts 8 for regulars and 0 for relievers in the blanks.</p><div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Save hours</button></div></form>`,'');
+}
+const dayBoxes=i=>[...document.querySelectorAll(`#md [data-d="${i}"]`)];
+function fillDay(i){dayBoxes(i).forEach(x=>{if(x.value==='')x.value=S.emps.find(e=>e.id===x.dataset.h).type==='Reliever'?0:8})}
+function saveHours(ev){
+  ev.preventDefault();const sh=S.sheets[WEEK];if(sh.locked)return toast('This week is already paid. Undo the payroll first.');
+  const part=DAYS.findIndex((_,i)=>{const n=dayBoxes(i).filter(x=>x.value==='').length;return n&&(n<dayBoxes(i).length||sh.saved[i])}); // a day is all or nothing, and a saved day cannot be emptied
+  if(part>=0){dayBoxes(part).find(x=>x.value==='').focus();return toast(DAYS[part]+' has blanks. Type the hours, or 0 for absent.')}
+  DAYS.forEach((_,i)=>{const b=dayBoxes(i);if(!b.length||b[0].value==='')return;b.forEach(x=>(sh.hrs[x.dataset.h]??=Array(6).fill(null))[i]=Number(x.value));sh.saved[i]=1});
+  save();closeM();draw();toast('Hours saved.');
+}
+function edit(id,k,v){ED(id)[k]=toC(v);recalc()}
+/* ---------- additional pay ---------- */
+const addRow=(a={})=>`<div class="addrow"><label>Reason<input class="aN" list="why" required value="${esc(a.note||'')}" placeholder="Holiday pay"></label><label>Amount<input class="aA" type="number" min="0.01" step="0.01" inputmode="decimal" required value="${a.amount?pe(a.amount):''}" oninput="addTotal()"></label><button type="button" onclick="this.parentNode.remove();addTotal()">Remove</button></div>`;
+const addTotal=()=>$('#aT').textContent=peso(sum([...document.querySelectorAll('.aA')],x=>toC(x.value)));
+function addForm(id){const a=ED(id).adds||[];modal(`<h3>Additional pay</h3><p>${esc(nameOf(id))}, ${weekName(WEEK)}</p><form onsubmit="saveAdds(event,'${id}')"><datalist id="why">${['Holiday pay','Overtime','Bonus','Allowance','Correction from a past week'].map(x=>`<option>${x}</option>`).join('')}</datalist><div id="aL">${(a.length?a:[{}]).map(addRow).join('')}</div><button type="button" onclick="$('#aL').insertAdjacentHTML('beforeend',addRow());$('#aL').lastChild.querySelector('input').focus()">+ Add another</button><p style="margin:16px 0 0">Total <b id="aT"></b></p><div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Save additional pay</button></div></form>`);addTotal()}
+function saveAdds(ev,id){ev.preventDefault();ED(id).adds=[...document.querySelectorAll('.addrow')].map(r=>({note:r.querySelector('.aN').value.trim(),amount:toC(r.querySelector('.aA').value)}));closeM();draw()}
+const wrong=l=>l.net<0||l.ca>l.bal||l.ca<0||l.add<0;
+function recalc(){ // updates numbers without redrawing, so typing keeps its place
+  if(!$('#tN'))return;const L=lines();
+  L.forEach(l=>{const r=$(`tr[data-e="${l.emp}"]`),ca=r.querySelector('.ca');r.querySelector('.gov').textContent=l.gov?peso(l.gov):'—';const n=r.querySelector('.net');n.innerHTML=peso(l.net)+(l.saved?'<span class="tag lo">To Ipon</span>':'');n.classList.toggle('bad',l.net<0);
+    if(ca){if(document.activeElement!==ca)ca.value=pe(l.ca);ca.setAttribute('aria-invalid',wrong(l));const t=r.querySelector('.left');t.textContent=l.ca>l.bal?`More than the ${peso(l.bal)} balance`:l.net<0?'More than the pay':`of ${peso(l.bal)}, ${peso(l.bal-l.ca)} left`;t.classList.toggle('bad',wrong(l))}});
+  $('#tCash').textContent=peso(cash(L));$('#tKept').textContent=peso(kept(L));
+  $('#tH').textContent=sum(L,l=>l.hours);[['#tB','basic'],['#tA','add'],['#tG','gov'],['#tC','ca'],['#tN','net']].forEach(([i,k])=>$(i).textContent=peso(sum(L,l=>l[k])));
+  $('#payBtn').disabled=L.some(wrong)||S.sheets[WEEK].saved.some(x=>!x)||!L.some(l=>l.gross);
+}
+function askPay(){if(shut())return;const L=lines();modal(`<h3>Pay ${weekName(WEEK)}?</h3><p>Prepare <b>${peso(cash(L))}</b> in cash for ${L.filter(l=>l.gross&&!l.saved).length} employees.${kept(L)?` <b>${peso(kept(L))}</b> will be saved for ${esc(L.filter(l=>l.gross&&l.saved).map(l=>l.name).join(', '))}.`:''} ${peso(sum(L,l=>l.ca))} of cash advances will be collected. Hours for this week will be locked.</p>${fundBox(cash(L))}<div class="end"><button onclick="closeM()">Cancel</button><button class="p" onclick="pay()">Pay and close week</button></div>`)}
+function pay(){
+  const L=lines().filter(l=>l.gross),cuts=[],from=fundRead(cash(L));if(from===null)return;
+  spend('Payroll',weekName(WEEK),cash(L),from,'run'+WEEK);
+  L.forEach(l=>{let left=l.ca;S.adv.filter(a=>a.emp===l.emp&&a.left).sort((a,b)=>a.date.localeCompare(b.date)).forEach(a=>{const c=Math.min(a.left,left);if(c){a.left-=c;left-=c;cuts.push([a.id,c])}})}); // oldest advance first
+  lines().forEach(l=>S.emps.find(e=>e.id===l.emp).saves=l.saved); // remembered for the next payroll
+  L.filter(l=>l.saved&&l.net>0).forEach(l=>{S.sav.push({id:'s'+WEEK+l.emp,emp:l.emp,date:TODAY,week:WEEK,amount:l.net,note:'',by:'Admin'});l.ipon=ipon(S,l.emp)});
+  S.runs[WEEK]={week:WEEK,paid:TODAY,seq:Math.max(0,...Object.values(S.runs).map(r=>r.seq))+1,lines:L,by:'Admin',cuts};S.sheets[WEEK].locked=true;delete edits[WEEK];save();closeM();draw();toast('Payroll paid. Payslips are ready to print.');
+}
+function runView(r){
+  const last=Math.max(...Object.values(S.runs).map(x=>x.seq))===r.seq; // paid last, whichever week it was for
+  return `<div class="bar"><p><span class="tag ok">Paid ${nice(r.paid)}</span><span class="sub">Closed by ${esc(r.by)}. Cash ${peso(cash(r.lines))}${kept(r.lines)?', saved '+peso(kept(r.lines)):''}</span></p>${last?`<button onclick="askUndo('${r.week}')">Undo payroll</button>`:''}<button class="p" onclick="printSlips('${r.week}')">Print payslips</button></div><div class="slips">${r.lines.map(l=>slip(l,r)).join('')}</div>`;
+}
+const slip=(l,r)=>{const row=(a,b)=>b?`<dt>${a}<dd>${peso(b)}`:'';return`<article class="slip"><b>${esc(l.name)}</b><p>${weekName(r.week)}</p>${dayChips(S.sheets[r.week].hrs[l.emp])}<dl><dt>${l.hours} hours at ${peso(l.rate)} a day<dd>${peso(l.basic)}${(l.adds||[]).map(a=>row(esc(a.note),a.amount)).join('')}${row('SSS',-l.sss)}${row('PhilHealth',-l.ph)}${row('Pag-IBIG',-l.pi)}${row('Cash advance',-l.ca)}<dt class="t">${l.saved?'Saved to Ipon':'Take-home pay'}<dd class="t">${peso(l.net)}${row('Total saved pay',l.saved&&l.ipon)}${row('Cash advance left',l.bal-l.ca)}</dl><footer>${l.saved?'Agreed to save this pay':'Received by'} (signature and date)</footer></article>`};
+function printSlips(w){$('#print').innerHTML=`<div class="slips">${S.runs[w].lines.map(l=>slip(l,S.runs[w])).join('')}</div>`;print()}
+function askUndo(w){
+  if(shut())return;
+  const used=S.runs[w].lines.filter(l=>l.saved&&ipon(S,l.emp)<l.net);
+  if(used.length)return modal(`<h3>This payroll can't be undone yet</h3><p>Saved pay from this week was already released to ${esc(used.map(l=>l.name).join(', '))}. Cancel that release under Saved pay first.</p><div class="end"><button class="p" onclick="closeM()">Close</button></div>`);
+  modal(`<h3>Undo this payroll?</h3><p>Hours will open again and collected cash advances will go back to each balance. Pay saved this week is taken out of Ipon. The cash paid out is put back in cash on hand today, so collect it from the employees first.</p><label>Reason<input id="why" style="width:100%;margin-top:6px"></label><div class="end"><button onclick="closeM()">Cancel</button><button class="p" onclick="undo('${w}')">Undo payroll</button></div>`)}
+function undo(w){if(!$('#why').value.trim())return toast('Write a reason first.');S.runs[w].cuts.forEach(([id,c])=>S.adv.find(a=>a.id===id).left+=c);S.sav=S.sav.filter(x=>x.week!==w);reverseExp(S,'run'+w,'Admin');delete S.runs[w];S.sheets[w].locked=false;save();closeM();draw();toast('Payroll undone.')}
+/* ---------- cash advances ---------- */
+const advView=()=>`<p class="owed">Employees owe <b class="due">${peso(sum(S.adv,a=>a.left))}</b></p><div class="card w"><table><thead><tr><th>Date<th>Employee<th>Reason<th>Recorded by<th class="r">Given<th class="r">Left to collect<th>Actions</tr></thead><tbody>${[...S.adv].sort((a,b)=>b.date.localeCompare(a.date)).map(a=>`<tr><td>${nice(a.date)}<td><b>${esc(nameOf(a.emp))}</b><td>${esc(a.note||'—')}<td>${esc(a.by)}<td class="r">${peso(a.amount)}<td class="r">${a.left?peso(a.left):'<span class="tag ok">Collected</span>'}<td>${a.left===a.amount?`<button onclick="cancelAdv('${a.id}')">Cancel</button>`:''}</tr>`).join('')||'<tr><td colspan="7">No cash advances yet. Add one here, or approve a request from the phone.</tr>'}</tbody></table></div>`;
+function cancelAdv(id){if(shut())return;const a=S.adv.find(x=>x.id===id);modal(`<h3>Cancel this cash advance?</h3><p>${esc(nameOf(a.emp))} will no longer owe ${peso(a.amount)}. The cash goes back to cash on hand today. Use this only when it was recorded by mistake.</p><div class="end"><button onclick="closeM()">Keep it</button><button class="p" onclick="S.adv=S.adv.filter(x=>x.id!=='${id}');reverseExp(S,'${id}','Admin');save();closeM();draw();toast('Cash advance cancelled.')">Cancel cash advance</button></div>`)}
+/* ---------- saved pay ---------- */
+const savView=()=>{const has=S.emps.filter(e=>ipon(S,e.id));return`<p class="owed">Saved pay we are holding <b class="due">${peso(sum(has,e=>ipon(S,e.id)))}</b></p>
+<div class="card w"><table><thead><tr><th>Employee<th>Next payroll<th class="r">Saved pay<th>Actions</tr></thead><tbody>${has.map(e=>`<tr><td><b>${esc(e.name)}</b><td>${e.saves?'Save again':'Pay in cash'}<td class="r"><b>${peso(ipon(S,e.id))}</b><td><button class="p" onclick="askRelease('${e.id}')">Release pay</button></tr>`).join('')||'<tr><td colspan="4">No one has saved pay. Uncheck "Pay in cash" in Payroll to save someone\'s pay.</tr>'}</tbody></table></div>
+<h3>History</h3><div class="card w"><table><thead><tr><th>Date<th>Employee<th>What happened<th>Recorded by<th class="r">Amount<th>Actions</tr></thead><tbody>${[...S.sav].reverse().map(x=>`<tr><td>${nice(x.date)}<td>${esc(nameOf(x.emp))}<td>${x.week?'Saved from payroll, '+weekName(x.week):'Released in cash'+(x.note?', '+esc(x.note):'')}<td>${esc(x.by)}<td class="r">${x.amount>0?'+':''}${peso(x.amount)}<td>${x.week?'':`<button onclick="printRelease('${x.id}')">Print slip</button> <button onclick="cancelRelease('${x.id}')">Cancel</button>`}</tr>`).join('')||'<tr><td colspan="6">Nothing yet.</tr>'}</tbody></table></div>`};
+function askRelease(id){if(shut())return;const b=ipon(S,id);modal(`<h3>Release saved pay</h3><p>${esc(nameOf(id))} has <b>${peso(b)}</b> saved.</p><form onsubmit="release(event,'${id}')"><div class="f"><label>Amount to give now<input id="rA" type="number" min="0.01" max="${pe(b)}" step="0.01" inputmode="decimal" required value="${pe(b)}" oninput="$('#rL').value=peso(${b}-toC(this.value));fundSync(toC(this.value))"></label><label>Left after this<output id="rL">${peso(0)}</output></label><label>Note (optional)<input id="rN"></label></div>${fundBox(b)}<div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Release pay</button></div></form>`)}
+function release(ev,id){ev.preventDefault();const c=toC($('#rA').value);if(!(c>0&&c<=ipon(S,id)))return toast('The amount is more than the saved pay.');const from=fundRead(c);if(from===null)return;const rid='r'+Date.now();spend('Ipon release',nameOf(id),c,from,rid);S.sav.push({id:rid,emp:id,date:TODAY,amount:-c,left:ipon(S,id)-c,note:$('#rN').value.trim(),by:'Admin'});save();closeM();draw();toast(peso(c)+' released to '+nameOf(id)+'.')}
+function printRelease(id){const x=S.sav.find(y=>y.id===id);$('#print').innerHTML=`<div class="slips"><article class="slip"><b>${esc(nameOf(x.emp))}</b><p>Saved pay released, ${nice(x.date)}</p><dl><dt class="t">Cash given<dd class="t">${peso(-x.amount)}<dt>Saved pay left<dd>${peso(x.left)}</dl><footer>Received by (signature and date)</footer></article></div>`;print()}
+function cancelRelease(id){if(shut())return;const x=S.sav.find(y=>y.id===id);modal(`<h3>Cancel this release?</h3><p>${peso(-x.amount)} goes back to ${esc(nameOf(x.emp))}'s saved pay. Use this only when it was recorded by mistake.</p><div class="end"><button onclick="closeM()">Keep it</button><button class="p" onclick="S.sav=S.sav.filter(y=>y.id!=='${id}');reverseExp(S,'${id}','Admin');save();closeM();draw();toast('Release cancelled.')">Cancel release</button></div>`)}
+/* ---------- where the money comes from ---------- */
+const shut=()=>S.days[TODAY]?(toast('Today is already closed. Reopen it in Daily Sales first.'),true):false;
+const spend=(cat,note,amount,fromSales,link)=>amount&&S.exp.push({id:'x'+Date.now()+S.exp.length,date:TODAY,cat,note,amount,fromSales,link,by:'Admin'});
+const canTake=total=>Math.max(0,Math.min(drawer(S).now,total));
+const fundBox=total=>`<h4>Where the money comes from</h4><div class="f"><label>Daily sales cash<input id="fS" type="number" min="0" step="0.01" inputmode="decimal" value="${pe(canTake(total))}" data-t="${total}" oninput="fundOther()"></label><label>Other cash<output id="fO">${peso(total-canTake(total))}</output></label></div><p class="sub">Cash on hand now: ${peso(drawer(S).now)}. "Other cash" is money that did not come from the drawer.</p>`;
+function fundSync(total){const x=$('#fS');x.dataset.t=total;x.value=pe(canTake(total));fundOther()}
+const fundOther=()=>{const x=$('#fS');$('#fO').value=peso(x.dataset.t-toC(x.value))};
+function fundRead(total){const c=toC($('#fS').value);if(c<0||c>total){toast('Daily sales cash cannot be more than the amount.');return null}if(c>Math.max(0,drawer(S).now)){toast('Only '+peso(drawer(S).now)+' is on hand.');return null}return c}
+/* ---------- bell and requests ---------- */
+const pend=()=>S.req.filter(q=>q.status==='pending'),reqName=q=>q.type==='CA'?'Cash advance, '+nameOf(q.emp):q.cat;
+const reqRow=q=>`<div class="rq"><div><span><b>${esc(reqName(q))}</b><span class="sub">${esc(q.note||'No reason given')}</span><span class="sub">${esc(q.by)}, today ${esc(q.time)}</span></span><b>${peso(q.amount)}</b></div><div class="acts"><button class="p" onclick="askApprove('${q.id}')">Review</button><button onclick="askReject('${q.id}')">Reject</button></div></div>`;
+function drawBell(){const n=pend().length;$('#bell').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2 7-2 8h16c0-1-2-2-2-8M10 20.5h4"/></svg>${n?`<i>${n}</i>`:''}`;$('#bell').setAttribute('aria-label',n+' requests waiting');$('#bell').setAttribute('aria-expanded',panelOn);$('#panel').hidden=!panelOn;$('#panel').innerHTML=`<h3>Waiting for approval</h3>${pend().map(reqRow).join('')||'<p class="sub">Nothing is waiting.</p>'}`}
+addEventListener('click',e=>{if(panelOn&&!e.target.closest('#panel,#bell')){panelOn=false;drawBell()}});
+function askApprove(id){
+  if(shut())return;const q=S.req.find(x=>x.id===id),ca=q.type==='CA';panelOn=false;drawBell();
+  modal(`<h3>${esc(reqName(q))}</h3><p>${esc(q.by)} asked for <b>${peso(q.amount)}</b>${q.note?': '+esc(q.note):''}.</p>${ca?`<div class="note lo">Unpaid cash advance: <b>${peso(owes(S,q.emp))}</b>. Saved pay (Ipon): <b>${peso(ipon(S,q.emp))}</b>.</div>`:''}<form onsubmit="approve(event,'${id}')"><div class="f"><label>Amount to approve<input id="qA" type="number" min="1" max="${pe(q.amount)}" step="0.01" inputmode="decimal" required value="${pe(q.amount)}" oninput="fundSync(toC(this.value))"></label></div>${fundBox(q.amount)}<div class="end"><button type="button" onclick="closeM()">Cancel</button><button type="button" onclick="askReject('${id}')">Reject</button><button class="p">Approve and give cash</button></div></form>`);
+}
+function giveAdv(emp,c,from,note,by){const id='a'+Date.now();S.adv.push({id,emp,date:TODAY,amount:c,left:c,note,by});spend('Cash advance',nameOf(emp)+(note?', '+note:''),c,from,id)}
+function approve(ev,id){
+  ev.preventDefault();const q=S.req.find(x=>x.id===id),c=toC($('#qA').value),from=fundRead(c);if(from===null)return;if(q.status!=='pending'){closeM();return toast('This request was already answered.')}
+  if(q.type==='CA')giveAdv(q.emp,c,from,q.note,q.by);else spend(q.cat,q.note,c,from,q.id);
+  q.status='approved';q.ok=c;save();closeM();draw();toast('Approved. Recorded in Expenses.');
+}
+function askReject(id){const q=S.req.find(x=>x.id===id);panelOn=false;drawBell();modal(`<h3>Reject this request?</h3><p>${esc(reqName(q))}, ${peso(q.amount)}. ${esc(q.by)} will see your reason on the phone.</p><form onsubmit="reject(event,'${id}')"><div class="f"><label>Reason<input id="qR" required></label></div><div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Reject request</button></div></form>`)}
+function reject(ev,id){ev.preventDefault();const q=S.req.find(x=>x.id===id);q.status='rejected';q.why=$('#qR').value.trim();save();closeM();draw();toast('Request rejected.')}
+/* ---------- direct entries by an Admin ---------- */
+function advForm(){if(shut())return;modal(`<h3>Add cash advance</h3><p>Recorded right away, with no approval needed.</p><form onsubmit="saveAdvD(event)"><div class="f"><label>Employee<select id="dE" required><option value="">Choose</option>${S.emps.filter(e=>e.active).map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label><label>Amount<input id="dA" type="number" min="1" step="0.01" inputmode="decimal" required oninput="fundSync(toC(this.value))"></label><label>Reason (optional)<input id="dN"></label></div>${fundBox(0)}<div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Save cash advance</button></div></form>`)}
+function saveAdvD(ev){ev.preventDefault();const c=toC($('#dA').value),from=fundRead(c);if(from===null)return;giveAdv($('#dE').value,c,from,$('#dN').value.trim(),'Admin');save();closeM();draw();toast('Cash advance saved and recorded in Expenses.')}
+function expForm(){if(shut())return;modal(`<h3>Add expense</h3><form onsubmit="saveExp(event)"><div class="f"><label>Category<select id="dC">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label><label>Amount<input id="dA" type="number" min="1" step="0.01" inputmode="decimal" required oninput="fundSync(toC(this.value))"></label><label>What it was for<input id="dN" required></label></div>${fundBox(0)}<p class="sub">For a cash advance, use the Cash advances tab under Employees.</p><div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Save expense</button></div></form>`)}
+function saveExp(ev){ev.preventDefault();const c=toC($('#dA').value),from=fundRead(c);if(from===null)return;spend($('#dC').value,$('#dN').value.trim(),c,from,'m'+Date.now());save();closeM();draw();toast('Expense saved.')}
+/* ---------- expenses page ---------- */
+const inRange=e=>range==='today'?e.date===TODAY:range==='week'?e.date>=shift(THIS,-5):e.date.slice(0,7)===TODAY.slice(0,7);
+const own=e=>e.link&&!['Payroll','Ipon release','Cash advance'].includes(e.cat)&&!e.undone&&e.amount>0; // the others are cancelled where they were made
+function expView(){
+  const L=S.exp.filter(inRange).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)),by={};L.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.amount);
+  return `<div class="page-head"><h2>Expenses <small>money that went out</small></h2><button class="p" onclick="expForm()">+ Add expense</button></div>
+  <div class="grid"><div class="card"><span>Expenses today</span><b>${peso(sum(S.exp.filter(e=>e.date===TODAY),e=>e.amount))}</b></div><div class="card"><span>Cash on hand now</span><b>${peso(drawer(S).now-(S.days[TODAY]?.taken||0))}</b></div><div class="card"><span>Waiting for approval</span><b>${pend().length}</b></div></div>
+  ${pend().length?`<div class="card"><h3 style="margin:0 0 10px">Waiting for approval</h3>${pend().map(reqRow).join('')}</div>`:''}
+  <div class="card w"><div class="bar"><div class="seg">${[['today','Today'],['week','This week'],['month','This month']].map(([k,n])=>`<button aria-pressed="${range===k}" onclick="range='${k}';draw()">${n}</button>`).join('')}</div></div><p class="sums"><span>Total <b>${peso(sum(L,e=>e.amount))}</b></span>${Object.entries(by).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${k} <b>${peso(v)}</b></span>`).join('')}</p>
+  <table><thead><tr><th>Date<th>Category<th>Details<th>Recorded by<th class="r">From daily sales<th class="r">Other cash<th class="r">Amount<th>Actions</tr></thead><tbody>${L.map(e=>`<tr><td>${nice(e.date)}<td><b>${esc(e.cat)}</b><td>${esc(e.note||'—')}${e.undone?' <span class="tag no">Cancelled</span>':''}<td>${esc(e.by)}<td class="r">${peso(e.fromSales)}<td class="r">${e.amount-e.fromSales?peso(e.amount-e.fromSales):'—'}<td class="r"><b>${peso(e.amount)}</b><td>${own(e)?`<button onclick="cancelExp('${e.link}')">Cancel</button>`:''}</tr>`).join('')||'<tr><td colspan="8">No expenses in this period.</tr>'}</tbody></table></div>`;
+}
+function cancelExp(link){if(shut())return;const e=S.exp.find(x=>x.link===link&&!x.undone);modal(`<h3>Cancel this expense?</h3><p>${esc(e.cat)}, ${peso(e.amount)}. An opposite entry is added today, and ${peso(e.fromSales)} goes back to cash on hand.</p><div class="end"><button onclick="closeM()">Keep it</button><button class="p" onclick="reverseExp(S,'${link}','Admin');save();closeM();draw();toast('Expense cancelled.')">Cancel expense</button></div>`)}
+/* ---------- daily sales: cash on hand and closing ---------- */
+function dailyView(){
+  const c=S.cashIn[TODAY],d=drawer(S),z=S.days[TODAY],card=(a,b)=>`<div class="card"><span>${a}</span><b>${peso(b)}</b></div>`,row=(a,b,k='')=>`<dt class="${k}">${a}<dd class="${k}">${peso(b)}`,diff=z&&z.count-z.expected;
+  return `<div class="page-head"><h2>Daily Sales <small>${nice(TODAY)}, today's transactions</small></h2></div><div class="grid">${card('Total Sales Today',c.cash+c.check+c.charge)}${card('Cash',c.cash)}${card('Check',c.check)}${card('Charge',c.charge)}${card('Expenses today',sum(S.exp.filter(e=>e.date===TODAY),e=>e.amount))}</div>
+  <div class="card cashbox"><div><span class="sub">${z?'Left in the drawer':'Cash on hand now'}</span><b class="big">${peso(z?z.count:d.now)}</b>${z?`<p><span class="tag ok">Closed</span> ${diff?`<span class="tag no">${diff<0?'Short':'Over'} ${peso(Math.abs(diff))}</span>`:'<span class="tag ok">Exact</span>'}</p><button onclick="delete S.days[TODAY];save();draw();toast('Day reopened.')">Reopen day</button>`:'<p><button class="p" onclick="closeForm()">Close the day</button></p>'}</div>
+  <dl>${row('Left in the drawer, '+(d.last?nice(d.last):'none yet'),d.open)}${row('Cash sales',d.sales)}${row('Cash payments of credit',d.paid)}${row('Cash refunds',-d.ref)}${row('Expenses from daily sales',-d.out)}${z?row('Taken home',-z.taken):''}${row(z?'Should be left':'Cash on hand',z?z.expected:d.now,'t')}</dl></div>
+  <p class="sub">The list of today's sales stays below, as it is now.</p>`;
+}
+function closeForm(){const n=drawer(S).now;modal(`<h3>Close the day</h3><p>There should be <b>${peso(n)}</b> in the drawer.</p><form onsubmit="closeDay(event)"><div class="f"><label>Taken home<input id="zT" type="number" min="0" max="${pe(Math.max(0,n))}" step="0.01" inputmode="decimal" required oninput="zCheck()"></label><label>Counted and left in the drawer<input id="zC" type="number" min="0" step="0.01" inputmode="decimal" required oninput="zCheck()"></label></div><div class="note lo" id="zR">Type both amounts to compare them.</div><div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">Close the day</button></div></form>`)}
+function zCheck(){const t=$('#zT').value,c=$('#zC').value,r=$('#zR');if(t===''||c===''){r.className='note lo';return r.textContent='Type both amounts to compare them.'}const d=toC(c)-(drawer(S).now-toC(t));r.className='note '+(d?'no':'ok');r.textContent=d?`${d<0?'Short':'Over'} by ${peso(Math.abs(d))}. Count again, or close and it will be recorded.`:'Exact. The cash matches.'}
+function closeDay(ev){ev.preventDefault();const taken=toC($('#zT').value),count=toC($('#zC').value);S.days[TODAY]={expected:drawer(S).now-taken,count,taken,by:'Admin'};save();closeM();draw();toast('Day closed. Tomorrow starts with '+peso(count)+'.')}
+/* ---------- reports: two new lines ---------- */
+const repView=()=>{const x=sum(S.exp.filter(e=>e.date.slice(0,7)===TODAY.slice(0,7)),e=>e.amount),g=8642000,row=(a,b,k)=>`<tr><td>${k?`<b>${a}</b>`:a}<td class="r">${k?`<b>${peso(b)}</b>`:peso(b)}</tr>`;return `<h2>Reports <small>December 1 to 19, sample</small></h2><div class="card w"><table>${row('Net sales',41250000)}${row('Cost of goods sold',41250000-g)}${row('Gross profit',g,1)}${row('Less: expenses (new)',-x)}${row('Profit after expenses (new)',g-x,1)}</table></div>`};
+draw();
+</script></body></html>
