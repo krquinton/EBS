@@ -84,9 +84,30 @@ service cloud.firestore {
       allow update: if can('sales') && changed().hasOnly(['paid','open','ret','borrowOpen','rtn','adj']);
     }
     match /restocks/{id} {
-      allow read: if can('restock') || can('reverse') || can('analytics');
-      allow create: if can('restock') && mine() && request.resource.data.total is number;
-      allow update: if can('reverse') && changed().hasOnly(['reversed','reversedAt','reversedBy','reversedByName','reversalReason']);
+      allow read: if can('restock') || can('reverse') || can('analytics') || can('supplierPay');
+      allow create: if can('restock') && mine() && request.resource.data.total is number && request.resource.data.get('paid', 0) == 0;
+      // Link an old restock to its supplier, once.
+      allow update: if can('restock') && changed().hasOnly(['supplierId']) && !('supplierId' in resource.data);
+      allow update: if can('supplierPay') && changed().hasOnly(['paid','open']);
+      allow update: if can('reverse') && changed().hasOnly(['open','reversed','reversedAt','reversedBy','reversedByName','reversalReason']);
+    }
+    // Only people who pay suppliers may change where the money goes and how much tax is withheld.
+    match /suppliers/{id} {
+      function payFields() { return ['bank','ewt','vat']; }
+      allow read: if can('restock') || can('supplierPay');
+      allow create: if can('restock') && mine() && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && (can('supplierPay') || !request.resource.data.keys().hasAny(payFields()));
+      allow update: if can('restock') && changed().hasOnly(['name','tin','person','contact','address','terms','notes','lastDate','bank','ewt','vat'])
+        && (can('supplierPay') || !changed().hasAny(payFields()));
+      allow update: if can('reverse') && changed().hasOnly(['lastDate']);
+      allow update: if can('archive') && changed().hasOnly(['active','deletedAt','deletedBy']);
+    }
+    // amount = money given, wht = tax withheld, cert = date Form 2307 was given ('' = not yet)
+    match /supplierPayments/{id} {
+      allow read: if can('supplierPay');
+      allow create: if can('supplierPay') && mine() && request.resource.data.amount is number && request.resource.data.amount >= 0
+        && request.resource.data.wht is number && request.resource.data.wht >= 0 && request.resource.data.amount + request.resource.data.wht > 0;
+      allow update: if can('supplierPay') && changed().hasOnly(['cert']);
     }
     match /priceHistory/{id} {
       allow read: if act();

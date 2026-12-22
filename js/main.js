@@ -27,7 +27,7 @@ function start(){
 }
 const net=()=>{const e=$('#net'),o=navigator.onLine;e.textContent=(o?'● Online':'● Offline: saved on this device, will sync when connected')+(PEND?` · ${PEND} pending sync`:'');e.style.color=o?'var(--g)':'var(--r)'};
 addEventListener('online',()=>{net();if(me)checkOutbox()});addEventListener('offline',net);
-const soft=()=>{if(cur==='count'||cur==='reports'||cur==='analytics'||renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(!$('#md').classList.contains('on'))cur==='customers'&&$('.trail-workspace')?drawTrail():render()})};
+const soft=()=>{if(cur==='count'||cur==='reports'||cur==='analytics'||renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(!$('#md').classList.contains('on'))cur==='suppliers'&&SUP?drawSup():cur==='customers'&&$('.trail-workspace')?drawTrail():render()})};
 
 /* ---------- collapsible sidebar (remembered per browser) ---------- */
 const setNav=mini=>{$('#app').classList.toggle('mini',mini);$('#navBtn').setAttribute('aria-expanded',!mini)};
@@ -36,8 +36,8 @@ setNav(localStorage.nav==='mini');
 
 /* ---------- router + page-level queries (limits reads on Spark) ---------- */
 const wk=()=>{const m=new Date(today()+'T00:00:00Z');m.setUTCDate(m.getUTCDate()-(m.getUTCDay()+6)%7);return[...Array(7)].map((_,i)=>new Date(m.getTime()+i*864e5).toISOString().slice(0,10))};
-const LQ={analytics:()=>{anlLoad();return null},dash:()=>{if(!canSeeSales())return null;const w=wk();return C('sales').where('date','>=',w[0]).where('date','<=',w[6])},daily:()=>C('sales').where('date','==',today()),sales:()=>C('sales').orderBy('date','desc').limit(200),recv:()=>C('sales').where('open','==',true),borrow:openBorrows,ledger:()=>C('movements').orderBy('at','desc').limit(200),prices:()=>C('priceHistory').orderBy('at','desc').limit(200),customers:()=>C('customers').orderBy('name').limit(500),restocks:()=>C('restocks').orderBy('date','desc').limit(200),audit:()=>C('auditLogs').orderBy('at','desc').limit(200),conflicts:()=>!can('audit')?C('syncConflicts').where('by','==',me.uid):C('syncConflicts').orderBy('at','desc').limit(100)};
-const pages={dash,daily:dailySales,prod,sales,users,recv,borrow,count,reports,ledger,prices,conflicts,audit,customers,restocks,analytics};
+const LQ={analytics:()=>{anlLoad();return null},dash:()=>{if(!canSeeSales())return null;const w=wk();return C('sales').where('date','>=',w[0]).where('date','<=',w[6])},daily:()=>C('sales').where('date','==',today()),sales:()=>C('sales').orderBy('date','desc').limit(200),recv:()=>C('sales').where('open','==',true),borrow:openBorrows,ledger:()=>C('movements').orderBy('at','desc').limit(200),prices:()=>C('priceHistory').orderBy('at','desc').limit(200),customers:()=>C('customers').orderBy('name').limit(500),suppliers:openSuppliers,restocks:()=>C('restocks').orderBy('date','desc').limit(200),audit:()=>C('auditLogs').orderBy('at','desc').limit(200),conflicts:()=>!can('audit')?C('syncConflicts').where('by','==',me.uid):C('syncConflicts').orderBy('at','desc').limit(100)};
+const pages={dash,daily:dailySales,prod,sales,users,recv,borrow,count,reports,ledger,prices,conflicts,audit,customers,restocks,suppliers,analytics};
 function go(p){
   if(!canPage(p))p='dash';
   cur=p;if(p==='prod')productPage=0;lastPageHtml='';if(unsub){unsub();unsub=null}D=[];PEND=0;

@@ -32,12 +32,13 @@ const PERMS=[ // key, label, roles that have it by default
  ['cost','Change cost','admin'],
  ['saleAdmin','Edit, reverse and delete sales','admin'],
  ['reverse','Reverse restocks, delete products','admin'],
- ['archive','Archive customers and accounts','admin'],
+ ['supplierPay','Pay suppliers, 2307 and bank details','admin'],
+ ['archive','Archive customers, accounts and suppliers','admin'],
  ['audit','Audit log and resolving sync conflicts','admin'],
  ['analytics','Analytics','admin']];
 const defaultPerms=role=>Object.fromEntries(PERMS.map(([k,,r])=>[k,role==='superadmin'||r.split(' ').includes(role)]));
 const can=(...keys)=>me.role==='superadmin'||keys.some(k=>me.perms?.[k]===true);
-const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],users:[]};
+const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],users:[]};
 const canPage=p=>!PAGE_PERMS[p]||can(...PAGE_PERMS[p]);
 const canSeeSales=()=>can('sales','saleAdmin','reports');
 const stk=i=>P[i]?.stock||0;
