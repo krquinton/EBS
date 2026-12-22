@@ -1,0 +1,60 @@
+const cfg={apiKey:"AIzaSyC_WSKlDHdgYeAY9vGVvrwhMJMk1JtE6OQ",authDomain:"ebsuzara.firebaseapp.com",projectId:"ebsuzara",storageBucket:"ebsuzara.firebasestorage.app",messagingSenderId:"1095243303031",appId:"1:1095243303031:web:ae5b5370194ffde5cd5e72"};
+firebase.initializeApp(cfg);
+const auth=firebase.auth(),fs=firebase.firestore(),TS=firebase.firestore.FieldValue.serverTimestamp(),inc=firebase.firestore.FieldValue.increment;
+fs.enablePersistence({synchronizeTabs:true}).catch(()=>{}); // offline cache + durable write queue (IndexedDB)
+const $=s=>document.querySelector(s),C=n=>fs.collection(n),nid=n=>fs.collection(n).doc();
+const uuid=()=>globalThis.crypto?.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
+const transactionRef=n=>fs.collection(n).doc(uuid());
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const peso=c=>'₱'+(c/100).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const toC=v=>Math.round(parseFloat(v||0)*100),pe=c=>(c/100).toFixed(2);
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
+const dk=s=>s.toUpperCase().replace(/[\/\s]/g,'_');
+const MODES=['Cash','Check','Charge','Borrow','Lost'];
+let me,P={},U={},Q={},D=[],cur='dash',started=false,R=[],unsub=null,PEND=0;
+let sortedProductIds=[], productSignature='', renderQueued=false, lastPageHtml='', productPage=0;
+const PRODUCT_PAGE_SIZE=100;
+/* ---------- roles + permissions (enforced by firestore.rules; a key added here needs a rule there) ---------- */
+const ROLES={encoder:'Encoder',inventory:'Inventory',admin:'Admin',superadmin:'Superadmin'};
+const PERMS=[ // key, label, roles that have it by default
+ ['sales','Sales, returns, payments, borrowed','encoder admin'],
+ ['customers','Add and edit customers and accounts','encoder admin'],
+ ['reports','Reports and profit','encoder admin'],
+ ['restock','Restock','inventory admin'],
+ ['products','Add and edit products, CSV import','inventory admin'],
+ ['count','Physical count and reconcile','inventory admin'],
+ ['price','Change selling price','admin'],
+ ['cost','Change cost','admin'],
+ ['saleAdmin','Edit, reverse and delete sales','admin'],
+ ['reverse','Reverse restocks, delete products','admin'],
+ ['archive','Archive customers and accounts','admin'],
+ ['audit','Audit log and resolving sync conflicts','admin']];
+const defaultPerms=role=>Object.fromEntries(PERMS.map(([k,,r])=>[k,role==='superadmin'||r.split(' ').includes(role)]));
+const can=(...keys)=>me.role==='superadmin'||keys.some(k=>me.perms?.[k]===true);
+const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],users:[]};
+const canPage=p=>!PAGE_PERMS[p]||can(...PAGE_PERMS[p]);
+const canSeeSales=()=>can('sales','saleAdmin','reports');
+const stk=i=>P[i]?.stock||0;
+function refreshProductIndex(){sortedProductIds=Object.keys(P).sort((a,b)=>(P[a]?.name||'').localeCompare(P[b]?.name||''));}
+function signatureOf(obj){try{return JSON.stringify(obj)}catch(_){return String(Object.keys(obj).length)}}
+
+/* ---------- centered app dialogs (replaces browser prompt/confirm/alert) ---------- */
+let dialogBusy=Promise.resolve();
+function showDialog({title='Notice',message='',kind='alert',value='',placeholder='',inputType='text',confirmText='Continue',cancelText='Cancel'}){
+ return new Promise(resolve=>{
+  const host=$('#uiDialog');
+  host.innerHTML=`<div class="ui-dialog-card" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(message)}</p>${kind==='prompt'?`<input id="uiDialogInput" type="${esc(inputType)}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off">`:''}<div class="ui-dialog-actions">${kind==='alert'?'':`<button type="button" id="uiDialogCancel">${esc(cancelText)}</button>`}<button type="button" class="p" id="uiDialogOK">${esc(kind==='alert'?'OK':confirmText)}</button></div></div>`;
+  host.classList.add('on');
+  const finish=result=>{host.classList.remove('on');host.innerHTML='';resolve(result)};
+  $('#uiDialogOK').onclick=()=>finish(kind==='prompt'?$('#uiDialogInput').value:kind==='confirm'?true:undefined);
+  const cancel=$('#uiDialogCancel');if(cancel)cancel.onclick=()=>finish(kind==='prompt'?null:false);
+  host.onclick=e=>{if(e.target===host&&kind!=='alert')finish(kind==='prompt'?null:false)};
+  const inp=$('#uiDialogInput');if(inp){inp.addEventListener('keydown',e=>{if(e.key==='Enter'){$('#uiDialogOK').click()}if(e.key==='Escape'&&cancel)cancel.click()});inp.focus();inp.select()}else $('#uiDialogOK').focus();
+ });
+}
+const toast=(m,ms=2600)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms)};
+const uiAlert=message=>{showDialog({title:'Notice',message:String(message??''),kind:'alert'});};
+const uiConfirm=(message,title='Please confirm')=>showDialog({title,message:String(message??''),kind:'confirm',confirmText:'Confirm'});
+const uiPrompt=(message,value='',opts={})=>showDialog({title:opts.title||'Enter details',message:String(message??''),kind:'prompt',value:value??'',placeholder:opts.placeholder||'',inputType:opts.inputType||'text',confirmText:opts.confirmText||'Save'});
+
+
