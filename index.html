@@ -20,12 +20,30 @@
   </div>
 </div>
 <div id="app" hidden>
-<aside><h1>EBS</h1><nav>
-<a data-p="dash" onclick="go('dash')">Dashboard</a><a data-p="daily" onclick="go('daily')">Daily Sales</a><a data-p="prod" onclick="go('prod')">Products</a><a data-p="sales" onclick="go('sales')">Sales Records</a>
-<a data-p="customers" onclick="go('customers')">Customers</a><a data-p="restocks" onclick="go('restocks')">Restock Records</a><a data-p="recv" onclick="go('recv')">Receivables</a><a data-p="borrow" onclick="go('borrow')">Borrowed</a><a data-p="prices" onclick="go('prices')">Price History</a>
-<a data-p="count" onclick="go('count')">Physical Count</a><a data-p="reports" onclick="go('reports')">Reports</a><a data-p="ledger" onclick="go('ledger')">Stock Ledger</a>
-<a data-p="conflicts" onclick="go('conflicts')">Sync Conflicts</a><a data-p="audit" onclick="go('audit')">Audit Log</a><a id="nu" data-p="users" onclick="go('users')">Users</a></nav></aside>
-<section><header><span id="net"></span><span><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span></header>
+<aside><h1>EBS</h1><nav id="nav" aria-label="Main">
+<a href="#" data-p="dash" onclick="go('dash');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><span>Dashboard</span></a>
+<div class="nav-g" role="group" aria-label="Sales"><b aria-hidden="true">Sales</b>
+<a href="#" data-p="daily" onclick="go('daily');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg><span>Daily Sales</span></a>
+<a href="#" data-p="sales" onclick="go('sales');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18l2.5-1.5L10 21l2-1.5L14 21l2.5-1.5L19 21V3zM9 8h6M9 12h6"/></svg><span>Sales Records</span></a>
+<a href="#" data-p="customers" onclick="go('customers');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M17.5 14.5A6 6 0 0 1 21 20"/><circle cx="9" cy="8" r="3.5"/></svg><span>Customers</span></a>
+<a href="#" data-p="recv" onclick="go('recv');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h12v4M3 7h18v13H5a2 2 0 0 1-2-2zM21 11h-5v5h5"/></svg><span>Receivables</span></a>
+<a href="#" data-p="borrow" onclick="go('borrow');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h18M17 12l4 4-4 4M21 16H3"/></svg><span>Borrow</span></a>
+</div>
+<div class="nav-g" role="group" aria-label="Inventory"><b aria-hidden="true">Inventory</b>
+<a href="#" data-p="prod" onclick="go('prod');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10"/></svg><span>Products</span></a>
+<a href="#" data-p="restocks" onclick="go('restocks');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg><span>Restock Records</span></a>
+<a href="#" data-p="ledger" onclick="go('ledger');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 3v18M12.5 8H16M12.5 12H16"/></svg><span>Stock Ledger</span></a>
+<a href="#" data-p="prices" onclick="go('prices');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span>Price History</span></a>
+</div>
+<div class="nav-g" role="group" aria-label="Admin"><b aria-hidden="true">Admin</b>
+<a href="#" data-p="reports" onclick="go('reports');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v18h17M9 17v-5M13 17V8M17 17v-7"/></svg><span>Reports</span></a>
+<a href="#" data-p="conflicts" onclick="go('conflicts');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17v.1"/></svg><span>Sync Conflicts</span></a>
+<a href="#" data-p="audit" onclick="go('audit');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span>Audit Log</span></a>
+<a href="#" data-p="analytics" onclick="go('analytics');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 15l5-5 4 3 7-8M15 5h5v5"/></svg><span>Analytics</span></a>
+<a id="nu" href="#" data-p="users" onclick="go('users');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6zM8.5 16.5a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="10" r="2"/></svg><span>Users</span></a>
+</div>
+</nav></aside>
+<section><header><span class="hl"><button id="navBtn" type="button" aria-label="Sidebar" aria-controls="nav" title="Collapse or expand sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg></button><span id="net"></span></span><span><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span></header>
 <div id="main"></div></section></div>
 <div id="md"></div>
 <div id="uiDialog" aria-live="polite"></div>
@@ -40,8 +58,11 @@
 <script src="js/sales.js"></script>
 <script src="js/restock.js"></script>
 <script src="js/accounts.js"></script>
+<script src="js/borrow.js"></script>
 <script src="js/ops.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/customer-trail.js"></script>
+<script src="js/analytics-data.js"></script>
+<script src="js/analytics.js"></script>
 <script src="js/main.js"></script>
 </body></html>

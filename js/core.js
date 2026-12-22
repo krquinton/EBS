@@ -10,7 +10,7 @@ const peso=c=>'₱'+(c/100).toLocaleString('en-PH',{minimumFractionDigits:2,maxi
 const toC=v=>Math.round(parseFloat(v||0)*100),pe=c=>(c/100).toFixed(2);
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Manila'});
 const dk=s=>s.toUpperCase().replace(/[\/\s]/g,'_');
-const MODES=['Cash','Check','Charge','Borrow','Lost'];
+const MODES=['Cash','Check','Charge','Lost'];
 let me,P={},U={},Q={},D=[],cur='dash',started=false,R=[],unsub=null,PEND=0;
 let sortedProductIds=[], productSignature='', renderQueued=false, lastPageHtml='', productPage=0;
 const PRODUCT_PAGE_SIZE=100;
@@ -22,19 +22,28 @@ const PERMS=[ // key, label, roles that have it by default
  ['reports','Reports and profit','encoder admin'],
  ['restock','Restock','inventory admin'],
  ['products','Add and edit products, CSV import','inventory admin'],
- ['count','Physical count and reconcile','inventory admin'],
+ ['count','Adjust stock (Admin role only) and reconcile','admin'],
  ['price','Change selling price','admin'],
  ['cost','Change cost','admin'],
  ['saleAdmin','Edit, reverse and delete sales','admin'],
  ['reverse','Reverse restocks, delete products','admin'],
  ['archive','Archive customers and accounts','admin'],
- ['audit','Audit log and resolving sync conflicts','admin']];
+ ['audit','Audit log and resolving sync conflicts','admin'],
+ ['analytics','Analytics','admin']];
 const defaultPerms=role=>Object.fromEntries(PERMS.map(([k,,r])=>[k,role==='superadmin'||r.split(' ').includes(role)]));
 const can=(...keys)=>me.role==='superadmin'||keys.some(k=>me.perms?.[k]===true);
-const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],users:[]};
+const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],users:[]};
 const canPage=p=>!PAGE_PERMS[p]||can(...PAGE_PERMS[p]);
 const canSeeSales=()=>can('sales','saleAdmin','reports');
 const stk=i=>P[i]?.stock||0;
+const ours=i=>stk(i)-(P[i]?.owe||0); // on the shelf minus what we must give back; low-stock checks use this
+const owned=i=>ours(i)+(P[i]?.lent||0); // includes items lent out; stock value uses this
+// base = latest supplier price, for display and prefill. cost = weighted average, which profit uses so older stock keeps its own cost.
+const basePrice=p=>p?.base??p?.cost??0;
+const PRICE_CHIP_DAYS=14;
+const priceUpdated=(p,now=today())=>!!p.priceAt&&(Date.parse(now)-Date.parse(p.priceAt))/864e5<PRICE_CHIP_DAYS;
+const fmtTin=v=>{const d=String(v||'').replace(/\D/g,'');return[d.slice(0,3),d.slice(3,6),d.slice(6,9),d.slice(9)].filter(Boolean).join('-')};
+const tinOk=v=>/^(\d{9}(\d{3,5})?)?$/.test(String(v||'').replace(/[\s-]/g,''));
 function refreshProductIndex(){sortedProductIds=Object.keys(P).sort((a,b)=>(P[a]?.name||'').localeCompare(P[b]?.name||''));}
 function signatureOf(obj){try{return JSON.stringify(obj)}catch(_){return String(Object.keys(obj).length)}}
 

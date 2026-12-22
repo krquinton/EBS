@@ -8,7 +8,7 @@ service cloud.firestore {
     function can(p) { return act() && (me().role == 'superadmin' || me().get('perms', {}).get(p, false) == true); }
     function mine() { return request.resource.data.by == request.auth.uid; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
-    function readSales() { return can('sales') || can('saleAdmin') || can('reports') || can('customers') || can('archive'); }
+    function readSales() { return can('sales') || can('saleAdmin') || can('reports') || can('customers') || can('archive') || can('analytics'); }
 
     match /users/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || sup());
@@ -27,13 +27,16 @@ service cloud.firestore {
       allow create, update: if request.auth != null && (request.auth.uid == uid || sup());
     }
     match /products/{id} {
+      // Paying a partner store for borrowed items sets their cost: only the cost, and only while what we owe goes down.
+      function paysBorrowed() { return can('sales') && changed().hasOnly(['owe','cost']) && request.resource.data.owe >= 0 && request.resource.data.owe < resource.data.get('owe', 0); }
       allow read: if act();
       allow create: if can('products') && request.resource.data.keys().hasAll(['name','price','cost','stock']);
       // Each group of fields needs its own permission. Restock moves the average cost, so it may write cost.
-      allow update: if changed().hasOnly(['stock','cost','price','name','sku','unit','restock','active','deletedAt','deletedBy','deleteReason'])
+      allow update: if changed().hasOnly(['stock','owe','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','active','deletedAt','deletedBy','deleteReason'])
         && (!changed().hasAny(['stock']) || can('sales') || can('restock') || can('count') || can('saleAdmin') || can('reverse'))
-        && (!changed().hasAny(['cost']) || can('cost') || can('restock') || can('reverse'))
-        && (!changed().hasAny(['price']) || can('price') || can('reverse'))
+        && (!changed().hasAny(['cost','base']) || can('cost') || can('restock') || can('reverse') || paysBorrowed())
+        && (!changed().hasAny(['owe','lent']) || can('sales') || can('saleAdmin'))
+        && (!changed().hasAny(['price','priceWas','priceAt']) || can('price') || can('reverse'))
         && (!changed().hasAny(['name','sku','unit','restock']) || can('products'))
         && (!changed().hasAny(['active','deletedAt','deletedBy','deleteReason']) || can('reverse'));
     }
@@ -44,7 +47,7 @@ service cloud.firestore {
       allow create: if can('customers') && mine()
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0;
-      allow update: if (can('customers') && changed().hasOnly(['name','contact','address','notes']))
+      allow update: if (can('customers') && changed().hasOnly(['name','tin','contact','address','notes','partner']))
         || (can('archive') && changed().hasOnly(['active','deletedAt','deletedBy']));
       allow delete: if sup();
 
@@ -65,7 +68,7 @@ service cloud.firestore {
       function type() { return request.resource.data.type; }
       allow read: if act();
       allow create: if mine() && request.resource.data.qty is number && (
-        (type() in ['SALE','SALE_RETURN','BORROW_OUT','BORROW_RETURN','LOSS'] && can('sales')) ||
+        (type() in ['SALE','SALE_RETURN','BORROW_OUT','BORROW_RETURN','BORROW_IN','BORROW_IN_RETURN','LEND_OUT','LEND_RETURN','LOSS'] && can('sales')) ||
         (type() == 'RESTOCK' && can('restock')) ||
         (type() == 'OPENING' && can('products')) ||
         (type() == 'ADJUSTMENT' && can('count')) ||
@@ -81,19 +84,31 @@ service cloud.firestore {
       allow update: if can('sales') && changed().hasOnly(['paid','open','ret','borrowOpen','rtn','adj']);
     }
     match /restocks/{id} {
-      allow read: if can('restock') || can('reverse');
+      allow read: if can('restock') || can('reverse') || can('analytics');
       allow create: if can('restock') && mine() && request.resource.data.total is number;
       allow update: if can('reverse') && changed().hasOnly(['reversed','reversedAt','reversedBy','reversedByName','reversalReason']);
     }
     match /priceHistory/{id} {
       allow read: if act();
-      allow create: if mine() && (can('price') || can('cost') || can('restock') || can('products') || can('reverse'));
+      allow create: if mine() && (can('price') || can('cost') || can('restock') || can('products') || can('reverse')
+        || (can('sales') && request.resource.data.type == 'COST' && request.resource.data.src == 'Borrow paid'));
+    }
+    // Items exchanged with partner stores. Only the settled quantities change after saving.
+    match /borrows/{id} {
+      allow read: if readSales();
+      allow create: if can('sales') && mine() && request.resource.data.dir in ['in','out'] && request.resource.data.lines is list && request.resource.data.lines.size() > 0;
+      allow update: if (can('sales') || can('saleAdmin')) && changed().hasOnly(['ret','paid','open']);
     }
     match /payments/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number && request.resource.data.amount > 0; }
     match /returns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number; }
     match /borrowReturns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.qty is number && request.resource.data.qty > 0; }
     match /stockCounts/{id} { allow read: if can('count'); allow create: if can('count') && mine(); }
-    match /auditLogs/{id} { allow read: if can('audit'); allow create: if act() && mine(); }
+    match /auditLogs/{id} { allow read: if can('audit') || can('analytics'); allow create: if act() && mine(); }
+    // Problems marked as checked on the Analytics page. Admins can cancel sales and change counts, so only a superadmin checks staff_ problems.
+    match /checks/{id} {
+      allow read: if can('analytics');
+      allow create, update: if can('analytics') && mine() && request.resource.data.on is bool && (sup() || id.matches('(money|stock)_.*'));
+    }
     match /syncConflicts/{id} {
       allow read: if can('audit') || (act() && resource.data.by == request.auth.uid);
       allow create: if act() && mine();
