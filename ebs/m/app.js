@@ -27,7 +27,7 @@ function draw(){
   if(more&&$('details'))$('details').open=true;
 }
 // New data arrived. A full redraw would drop what is being typed, so forms only refresh their figures.
-function live(){if(!me)return;const v=lastView().v;if(v==='form')sums();else if(v==='find')results();else if(!SHEETS.includes(v)||!$('.sheet'))draw()}
+function live(){if(!me)return;const v=lastView().v;if(v==='form')sums();else if(v==='find')document.activeElement?.closest('#res input')?sums():results();else if(!SHEETS.includes(v)||!$('.sheet'))draw()}
 const A={back(){back()}};
 const topBar=(title,extra='')=>`<div class="top"><button data-do="back" aria-label="Bumalik">${ic(I.back)}</button><h1>${title}</h1>${extra}</div>`;
 app.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||(b.classList.contains('shade')&&e.target!==b))return;A[b.dataset.do](b.dataset.v,b)});
@@ -72,14 +72,17 @@ function start(){
     let sort=false;s.docChanges().forEach(c=>{const d=c.doc.data();if(c.type==='removed'){delete P[c.doc.id];sort=true}else{if(P[c.doc.id]?.name!==d.name||P[c.doc.id]?.active!==d.active)sort=true;P[c.doc.id]=d}});
     if(sort){refreshProductIndex();sortedProductIds=sortedProductIds.filter(i=>P[i].active!==false)}live();
   },()=>{});
-  watchToday();watchPrices();draw();checkOutbox().then(live);
+  watchToday();watchPrices();draw();sync();
 }
-addEventListener('online',()=>{if(me){draws();checkOutbox().then(live)}});addEventListener('offline',()=>{if(me)draws()});
+addEventListener('online',()=>{if(me){draws();sync()}});addEventListener('offline',()=>{if(me)draws()});
 const draws=()=>lastView().v==='home'&&draw();
 document.addEventListener('visibilitychange',()=>{if(me&&!document.hidden&&logDay!==today()){watchToday();live()}});
 
 /* ---------- home: what this user encoded today, by save time, so older DRs count too ---------- */
 let LOG={},WAIT=[],logDay='',logOff=[],logBad=false;
+let lost=[];
+function tellLost(list){if(!list.length)return;lost.push(...list);say(lost.join('\n\n')+'\n\nHindi ito na-save sa EBS. Sabihin sa admin; nasa Sync Conflicts ito sa desktop.','Hindi tinanggap ng server').then(()=>lost=[])}
+const sync=()=>checkOutbox().then(list=>{tellLost(list);live();return findWaiting()});
 const unsent=()=>JSON.parse(localStorage.ob||'[]').filter(x=>x.uid===me.uid).length;
 function watchToday(){
   logOff.forEach(f=>f());LOG={};logBad=false;logDay=today();
@@ -112,7 +115,7 @@ V.home=()=>{
   <div class="list">${list.map(x=>`<button data-do="see" data-v="${esc(x.id)}"><span><b>${esc(x.who)}</b><small>${esc(x.what)}</small></span><span class="end" style="flex:none"><b>${x.total}</b><small class="${x.ok?'good':'wait'}">${x.ok?'Na-sync na':'Hindi pa na-sync'}</small></span></button>`).join('')||`<div class="none">${logBad?'Hindi makuha ang listahan. Buksan ulit ang app.':'Dito lalabas ang mga na-save mo ngayong araw.'}</div>`}</div></div></div>`;
 };
 A.see=id=>show('see',id);
-const sumRow=(name,qty,each)=>`<tr><td>${esc(name)}${each===undefined?'':`<br><small style="color:var(--m)">${qty} × ${peso(each)}</small>`}</td><td>${each===undefined?pcs(qty):peso(qty*each)}</td></tr>`;
+const sumRow=(name,qty,each,more='')=>`<tr><td>${esc(name)}${each===undefined?'':`<br><small>${qty} × ${peso(each)}</small>`}${more}</td><td>${each===undefined?pcs(qty):peso(qty*each)}</td></tr>`;
 V.see=id=>{
   const x=entries().find(e=>e.id===id);if(!x)return'';
   return `<div class="shade ${x.k}" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Record"><h2>${esc(x.who)}</h2><p>${esc(x.date)}, ${esc(x.what)}</p><table class="sum">${x.lines.map(l=>sumRow(l.name,l.qty,x.money?.(l))).join('')}${x.extra?`<tr><td>Delivery at iba pang bayarin</td><td>${peso(x.extra)}</td></tr>`:''}<tr><td>Total</td><td>${x.total}</td></tr></table><p style="margin-bottom:14px">${x.ok?'Nasa EBS na.':'Naka-save sa phone na ito. Masi-sync kapag may internet.'} Kung may mali, sabihin sa admin.</p><button class="go wide" data-do="back">Isara</button></div></div>`;
@@ -130,7 +133,7 @@ async function loadList(col,force){
 }
 let ACC={id:'',list:[]};
 function loadAccounts(){
-  const id=F.whoId;if(F.k!=='s'||!id||ACC.id===id)return;ACC={id,list:[]};
+  const id=F.whoId;if(F.k!=='s'||ACC.id===id)return;ACC={id,list:[]};if(!id)return;
   C(`customers/${id}/accounts`).get().then(s=>{if(ACC.id!==id)return;ACC.list=s.docs.map(d=>({id:d.id,...d.data()})).filter(a=>a.active!==false);const box=$('#accBox');if(box)box.innerHTML=accPick()},()=>{ACC={id:'',list:[]}});
 }
 
@@ -212,7 +215,7 @@ function results(){
   else{
     const all=LISTS[listCol()],k=F.k,list=(all||[]).filter(c=>k[0]!=='b'||c.partner===true),hits=list.filter(c=>typed(q).every(w=>(c.name||'').toLowerCase().includes(w))),t=q.trim(),same=list.some(c=>(c.name||'').trim().toLowerCase()===t.toLowerCase());
     h=(all?'':'<div class="none">Kinukuha ang listahan…</div>')+hits.slice(0,LIMIT).map(c=>row(c.id,hl(c.name||''),esc(c.contact||''))).join('')+more(hits.length)
-    +(k==='s'&&t&&!same?row(t,`Gamitin ang “${esc(t)}”`,'Pangalan lang, walang customer record','useName')+(can('customers')?row(t,`Idagdag ang “${esc(t)}” sa customers`,'','addCust'):''):'')
+    +(k==='s'&&t&&!same?row(t,`Gamitin ang “${esc(t)}”`,'Pangalan lang, walang customer record','useName')+(all&&can('customers')?row(t,`Idagdag ang “${esc(t)}” sa customers`,'','addCust'):''):'')
     +(k==='s'?'':`<div class="none">${k==='r'?'Wala sa listahan? Idagdag muna sa desktop, sa Suppliers.':'Wala sa listahan? Sa desktop, buksan ang Customers at i-check ang “Partner store”.'}</div>`)+row('','I-update ang listahan','Kapag may bagong dagdag sa desktop','reload');
   }
   box.innerHTML=h;box.scrollTop=y;
@@ -233,13 +236,14 @@ A.addCust=async name=>{
 /* ---------- check, then save ---------- */
 function check(){
   err=checkDraft(F,stk);if(!err.lines&&F.lines.some(gone))err.lines='Tanggalin ang item na wala na sa listahan.';
+  if(!err.lines&&F.lines.some(priceMoved))err.lines='Nagbago ang presyo ng item. Piliin kung alin ang gagamitin.';
   return!Object.keys(err).length;
 }
 A.review=()=>{if(check())return show('review',F.k);draw();$('.err')?.scrollIntoView({block:'center'})};
 V.review=k=>{
   useDraft(k);const s=k==='s',b=k[0]==='b',neg=s?F.lines.filter(over):[],extra=k==='r'?(money(F.del)||0)+(money(F.other)||0):0;
   return `<div class="shade ${css(k)}" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="I-check bago i-save"><h2>${esc(F.who)}</h2><p>${esc(F.date)}${F.dr?`, ${s?'DR':'invoice'} ${esc(F.dr)}`:''}${s?', '+F.mode:b?', '+BT[dirOf(k)].t.toLowerCase()+(F.due?', isauli bago ang '+nice(F.due):''):F.due?', bayaran bago ang '+nice(F.due):''}</p>
-  <table class="sum">${F.lines.map(l=>sumRow(nameOf(l),whole(l.qty),b?undefined:money(l.price))).join('')}${extra?`<tr><td>Delivery at iba pang bayarin</td><td>${peso(extra)}</td></tr>`:''}<tr><td>Total</td><td>${totalText()}</td></tr></table>
+  <table class="sum">${F.lines.map(l=>sumRow(nameOf(l),whole(l.qty),b?undefined:money(l.price),k==='r'&&newPrice(l)!==null?`<br><small>Bagong presyo ng benta: <b>${peso(newPrice(l))}</b></small>`:'')).join('')}${extra?`<tr><td>Delivery at iba pang bayarin</td><td>${peso(extra)}</td></tr>`:''}<tr><td>Total</td><td>${totalText()}</td></tr></table>
   ${neg.length?`<div class="warn"><b>Lampas sa stock na nakatala</b><br>${neg.map(l=>`${esc(nameOf(l))}: ${stk(l.pid)} ang stock`).join('<br>')}<label class="f np">Bakit itutuloy?<input id="neg"></label></div>`:''}
   <div class="err" id="saveErr" role="alert">${k==='r'&&!navigator.onLine?'Kailangan ng internet para ma-save ang restock, para tama ang puhunan. Naka-draft na ito sa phone.':''}</div>
   <div class="acts"><button class="go" data-do="save" data-v="next">I-save, tapos sunod na</button><button class="alt" data-do="save">I-save at tapusin</button><button class="link" data-do="back">Bumalik at baguhin</button></div></div></div>`;
@@ -248,7 +252,7 @@ const lock=on=>{busy=on;each('.sheet button',b=>b.disabled=on)};
 const tell=(id,m)=>{const e=$(id);if(e){e.textContent=m;e.scrollIntoView({block:'nearest'})}};
 const NET='Kailangan ng internet para dito. Subukan ulit kapag may signal.';
 // Sends without waiting. A rejection can come much later, so it names the record.
-const post=({bt,meta})=>{queue(bt,meta).then(()=>{},e=>say(`Hindi tinanggap ng server: ${meta.label}. ${why(e)}`)).then(()=>{live();findWaiting()});findWaiting()};
+const post=({bt,meta})=>{queue(bt,meta).then(()=>{},e=>tellLost([`${meta.label}. ${why(e)}`])).then(()=>{live();findWaiting()});findWaiting()};
 const BUILD={
   s(negReason){
     const t=k=>F[k].trim(),who=t('who'),same=(LISTS.customers||[]).filter(c=>(c.name||'').trim().toLowerCase()===who.toLowerCase());
@@ -257,13 +261,13 @@ const BUILD={
 };
 A.save=async next=>{
   if(busy)return;const k=F.k,neg=$('#neg');
-  if(!check())return back();
+  if(!check()){toast(Object.values(err)[0]);return back()}
   if(k==='s'&&F.lines.some(over)&&!neg)return draw();
   if(neg&&!neg.value.trim()){tell('#saveErr','Ilagay ang dahilan para ma-save.');return neg.focus()}
-  lock(true);let out;
+  const at=lastView();lock(true);let out;
   try{out=await BUILD[k](neg?neg.value.trim():'')}
-  catch(e){if(lastView().v==='review'){lock(false);tell('#saveErr',e.code==='unavailable'?NET+' Naka-draft na ito sa phone.':why(e))}return}
-  if(lastView().v!=='review')return; // the user went back while waiting, so nothing is saved
+  catch(e){if(lastView()===at){lock(false);tell('#saveErr',e.code==='unavailable'?NET+' Naka-draft na ito sa phone.':why(e))}return}
+  if(lastView()!==at)return; // the user left this sheet while waiting, even if a new one is open: save nothing
   post(out);drafts[k]=next?newDraft(k,today(),F):null;saveDrafts();scrolls.form=0;err={};each('[data-scroll]',e=>e.scrollTop=0);
   toast((k==='s'?'Sale':k==='r'?'Restock':'Borrow')+(navigator.onLine?' na-save na':' naka-save sa phone'));back(next?1:2);
 };
@@ -275,11 +279,11 @@ async function freshProducts(pids){ // one query for every 30 items
   const docs=got.flatMap(s=>s.docs);docs.forEach(d=>P[d.id]=d.data());
   if(docs.length<pids.length||docs.some(d=>d.data().active===false))throw Error('May item na wala na sa listahan. Tanggalin muna ito.');
 }
+const newPrice=l=>can('price')&&String(l.np||'').trim()&&money(l.np)!==P[l.pid]?.price?money(l.np):null;
 BUILD.r=async()=>{
   const [sup]=await Promise.all([soon(fs.doc('suppliers/'+F.whoId).get({source:'server'})),freshProducts(F.lines.map(l=>l.pid))]);
   if(!sup.exists||sup.data().active===false)throw Error('Wala na ang supplier na ito sa listahan. Pumili ng iba.');
-  const np=l=>can('price')&&String(l.np||'').trim()&&money(l.np)!==P[l.pid].price?money(l.np):null;
-  return buildRestock({date:F.date||today(),supplier:{id:sup.id,...sup.data()},due:F.due,ref:F.dr.trim(),notes:F.notes.trim(),other:money(F.other),delivery:money(F.del),lines:F.lines.map(l=>({pid:l.pid,name:P[l.pid].name,qty:whole(l.qty),cost:money(l.price),np:np(l)}))});
+  return buildRestock({date:F.date||today(),supplier:{id:sup.id,...sup.data()},due:F.due,ref:F.dr.trim(),notes:F.notes.trim(),other:money(F.other),delivery:money(F.del),lines:F.lines.map(l=>({pid:l.pid,name:P[l.pid].name,qty:whole(l.qty),cost:money(l.price),np:newPrice(l)}))});
 };
 
 /* ---------- one item: stock, price, Puhunan and its latest movements ---------- */
@@ -311,12 +315,12 @@ let below=null;
 A.price=()=>{below=null;show('price',lastView().a)};
 V.price=i=>{const p=P[i];return p?`<div class="shade n" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Palitan ang presyo"><h2>Palitan ang presyo</h2><p class="gap">${esc(p.name)}<br>Ngayon ${peso(p.price||0)}, puhunan ${peso(basePrice(p))}</p><label class="f">Bagong presyo<input id="np" inputmode="decimal" placeholder="0.00"></label><div class="err" id="npErr" role="alert"></div><label class="f">Dahilan (kung meron)<input id="npWhy" placeholder="Halimbawa: tumaas ang supplier"></label><div class="acts"><button class="go" data-do="savePrice">I-save ang presyo</button><button class="link" data-do="back">Huwag muna</button></div></div></div>`:''};
 A.savePrice=async()=>{
-  if(busy)return;const i=lastView().a,n=money($('#np').value),reason=$('#npWhy').value.trim();
+  if(busy)return;const at=lastView(),i=at.a,n=money($('#np').value),reason=$('#npWhy').value.trim();
   if(!(n>0)){tell('#npErr','Ilagay ang bagong presyo.');return $('#np').focus()}
   if(!navigator.onLine)return tell('#npErr',NET);
   lock(true);
-  try{await freshProducts([i])}catch(e){lock(false);return tell('#npErr',e.code==='unavailable'?NET:why(e))}
-  if(lastView().v!=='price')return;
+  try{await freshProducts([i])}catch(e){if(lastView()!==at)return;lock(false);return tell('#npErr',e.code==='unavailable'?NET:why(e))}
+  if(lastView()!==at)return;
   if(n<basePrice(P[i])&&below!==n){below=n;lock(false);return tell('#npErr',`Mas mababa ito sa puhunan na ${peso(basePrice(P[i]))}. I-tap ulit ang I-save kung sigurado ka.`)}
   if(n!==P[i].price)post(buildPrice(i,n,reason));
   toast('Napalitan na ang presyo');back();
@@ -346,8 +350,8 @@ A.saveRet=async()=>{
   const early=seen&&no(seen,seen.lines.find(l=>l.pid===x.pid));if(early)return tell('#rqErr',early);
   lock(true);let b;
   try{const [s]=await Promise.all([soon(fs.doc('borrows/'+x.a).get({source:'server'})),freshProducts([x.pid])]);b={id:s.id,...s.data()}}
-  catch(e){lock(false);return tell('#rqErr',e.code==='unavailable'?NET:why(e))}
-  if(lastView().v!=='ret')return;
+  catch(e){if(lastView()!==x)return;lock(false);return tell('#rqErr',e.code==='unavailable'?NET:why(e))}
+  if(lastView()!==x)return;
   const l=b.lines?.find(y=>y.pid===x.pid),late=l?no(b,l):'Naisauli na ang lahat nito.';if(late){lock(false);return tell('#rqErr',late)}
   post(buildSettle({b,l,kind:'item',q,price:0,date:today(),mode:''}));toast('Na-save na ang pagsauli');back();
 };

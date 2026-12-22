@@ -1,6 +1,6 @@
 # Mobile encoder: design
 
-Status: approved by the owner on 2026-12-22, with approach 1. Borrow Items was added and approved the same day. Not built yet. Mockup: `mockups/mobile-encoder.html`.
+Status: approved by the owner on 2026-12-22, with approach 1. Borrow Items was added and approved the same day. Built and tested in the emulator on 2026-12-22; not yet published or tried on a real A07. Mockup: `mockups/mobile-encoder.html`. Changed while building: a restock picks a supplier record and has a due date, as on the desktop since the Suppliers page.
 
 ## Why
 Encoders need to enter sales and restocks from a phone, not only from the PC. Most entries are typed from paper DRs after the sale; some are typed in front of the customer. It must feel fast on a Samsung Galaxy A07.

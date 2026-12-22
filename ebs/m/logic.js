@@ -10,7 +10,7 @@ function checkDraft(d,stock){
   if(!d.who.trim())e.who={s:'Pumili ng customer.',r:'Pumili ng supplier.'}[d.k]||'Pumili ng partner store.';
   if(!d.lines.length)e.lines='Magdagdag ng kahit isang item.';
   else if(borrow&&d.lines.some(l=>whole(l.qty)<1))e.lines='I-check ang bilang ng bawat item.';
-  else if(!borrow&&d.lines.some(l=>whole(l.qty)<1||!(money(l.price)>=0)||(d.k==='r'&&!(money(l.np)>=0))))e.lines='I-check ang bilang at presyo ng bawat item.';
+  else if(!borrow&&d.lines.some(l=>whole(l.qty)<1||!String(l.price??'').trim()||!(money(l.price)>=0)||(d.k==='r'&&!(money(l.np)>=0))))e.lines='I-check ang bilang at presyo ng bawat item.';
   else if(d.k==='bo'&&d.lines.some(l=>whole(l.qty)>stock(l.pid)))e.lines='Hindi puwedeng magpahiram nang lampas sa stock.';
   if(d.k==='s'&&d.mode==='Lost'&&!d.notes.trim())e.notes='Ilagay ang dahilan.';
   if(d.k==='r'&&!(money(d.del)>=0&&money(d.other)>=0))e.charges='I-check ang delivery at iba pang bayarin.';
