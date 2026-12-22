@@ -27,7 +27,7 @@ function draw(){
   if(more&&$('details'))$('details').open=true;
 }
 // New data arrived. A full redraw would drop what is being typed, so forms only refresh their figures.
-function live(){if(!me)return;const v=lastView().v;if(v==='form')sums();else if(v==='find')results();else if(!SHEETS.includes(v))draw()}
+function live(){if(!me)return;const v=lastView().v;if(v==='form')sums();else if(v==='find')results();else if(!SHEETS.includes(v)||!$('.sheet'))draw()}
 const A={back(){back()}};
 const topBar=(title,extra='')=>`<div class="top"><button data-do="back" aria-label="Bumalik">${ic(I.back)}</button><h1>${title}</h1>${extra}</div>`;
 app.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||(b.classList.contains('shade')&&e.target!==b))return;A[b.dataset.do](b.dataset.v,b)});
@@ -368,3 +368,4 @@ function watchPrices(){
 const bell=()=>{const n=unread(UPS,readAt(),me.uid);return `<button class="bell" data-do="ups" aria-label="Mga update, ${n} bago">${ic(I.bell)}${n?`<i>${n}</i>`:''}</button>`};
 A.ups=()=>{newBefore=readAt();if(UPS.length)localStorage['m.read.'+me.uid]=UPS[0].at;show('ups')};
 V.ups=()=>`<div class="scr n">${topBar('Mga update')}<div class="res" data-scroll="ups">${UPS.map(u=>`<button class="up ${u.at>newBefore&&u.by!==me.uid?'nu':''}" data-do="item" data-v="${esc(u.pid)}"><b>${esc(upText(u))}</b><span>${peso(u.old)} naging <strong>${peso(u.new)}</strong></span>${u.reason?`<span>Reason: ${esc(u.reason)}</span>`:u.src==='Restock'?'<span>Galing sa restock</span>':''}<small>${when(u.at)}, ${esc(u.byName)}</small></button>`).join('')||'<div class="none">Dito lalabas ang mga pagbabago sa presyo.</div>'}</div></div>`;
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
