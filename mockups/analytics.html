@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBS Analytics mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>/* copy of ebs/css/style.css */
+:root{--p:#6d4aff;--pl:#efeaff;--bg:#f5f5f8;--t:#1f2230;--m:#6b7080;--b:#e4e5ec;--g:#16a34a;--a:#d97706;--r:#dc2626}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--t)}
+#app{display:flex;min-height:100vh}
+aside{width:210px;background:#fff;border-right:1px solid var(--b);padding:16px 10px;flex:none}
+aside h1{font-size:18px;margin:0 8px 16px;color:var(--p)}
+nav a{display:block;padding:9px 12px;border-radius:8px;cursor:pointer;margin-bottom:2px}
+nav a.on{background:var(--pl);color:var(--p);font-weight:600}
+section{flex:1;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;background:#fff;border-bottom:1px solid var(--b);gap:12px;flex-wrap:wrap}
+#main{padding:24px}h2{margin:0 0 16px}h2 small{color:var(--m);font-weight:400;font-size:14px}
+.card{background:#fff;border:1px solid var(--b);border-radius:12px;padding:16px;box-shadow:0 1px 2px #0001;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.grid .card{margin:0}.grid b{display:block;font-size:22px;margin-top:4px}.grid span{color:var(--m)}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid var(--b);text-align:left}
+th{color:var(--m);font-size:12px}.r{text-align:right}.w{overflow-x:auto}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--b);border-radius:8px;background:#fff;max-width:100%}
+button{cursor:pointer}button.p{background:var(--p);color:#fff;border-color:var(--p)}button:disabled{opacity:.5}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.f label{display:flex;flex-direction:column;gap:4px;color:var(--m);font-size:12px}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;background:#eee}
+.ok{background:#dcfce7;color:var(--g)}.lo{background:#fef3c7;color:var(--a)}.no{background:#fee2e2;color:var(--r)}
+#login{max-width:360px;margin:8vh auto;padding:0 16px}#login .card{display:flex;flex-direction:column;gap:10px}
+#lerr{color:var(--r)}#print{display:none;padding:20px}
+@media print{#app,#login{display:none!important}#print{display:block}}
+@media(max-width:800px){#app{flex-direction:column}aside{width:auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px}aside h1{margin:0}nav{display:flex;flex-wrap:wrap}#main{padding:12px}}
+#md{position:fixed;inset:0;background:rgba(28,26,49,.48);backdrop-filter:blur(6px);display:none;justify-content:center;align-items:center;overflow:auto;padding:24px;z-index:50}#md.on{display:flex}#md:has(.modal-form){justify-content:center;align-items:center;padding:18px}.customer-pane{width:min(1180px,96vw)!important;max-height:90vh;overflow:auto;border-radius:24px!important;padding:28px!important;box-shadow:0 24px 80px rgba(22,19,54,.24)}.detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.summary-box{background:#f7f6ff;border:1px solid var(--b);padding:12px;border-radius:10px}.summary-box span{display:block;color:var(--m);font-size:12px}.summary-box b{font-size:20px}.account-detail{border:1px solid var(--b);border-radius:10px;margin:14px 0;overflow:hidden}.account-detail h4{background:#f7f6ff;padding:12px;margin:0}.account-detail .w{padding:0 12px 12px}.detail-actions{display:flex;gap:8px;flex-wrap:wrap}
+.mbox{background:#fff;width:min(1080px,100%);max-height:90vh;overflow:auto;border-radius:24px;padding:28px;box-shadow:0 24px 80px rgba(22,19,54,.24)}
+.mh{flex:0 1 55%;color:#fff;text-align:center;font:700 24px/1 system-ui;letter-spacing:1px;padding:12px}.mh.s{background:#674ea7}.mh.r{background:#6aa84f}
+.sec{background:#b7b7b7;font-weight:700;letter-spacing:3px;padding:4px 8px;margin:6px 0 8px;width:min(340px,100%)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:10px}.f2 label{display:flex;gap:8px;align-items:center;margin-bottom:4px;font-size:12px}.f2 label input,.f2 label select{flex:1;min-width:0}
+.mt th{color:#fff;text-align:center;border:1px solid #bbb}.mt.s th{background:#8e7cc3}.mt.r th{background:#93c47d}.mt th.g{background:#93c47d}
+.mt td{padding:0;border:1px solid #bbb}.mt input,.mt select{width:100%;border:0;border-radius:0}.item-search{position:relative;min-width:180px}.item-search input{width:100%;border:0;border-radius:0}.item-suggestions{position:absolute;top:100%;left:0;right:0;max-height:280px;overflow-y:auto;overflow-x:hidden;background:#fff;border:1px solid var(--b);box-shadow:0 6px 18px #0002;z-index:9999;min-width:240px}.suggest-results{max-height:220px;overflow-y:auto}.suggest-footer{position:sticky;bottom:0;background:#f8f7ff;border-top:1px solid var(--b);padding:6px;z-index:3}.suggest-footer button{background:#efeaff;color:#5135c9;font-weight:600}.item-suggestions button{position:relative;z-index:81;display:block;width:100%;text-align:left;cursor:pointer;pointer-events:auto;border:0;border-radius:0;padding:9px 10px;white-space:normal}.item-suggestions button:hover{background:var(--pl);color:var(--p)}.item-suggestions .no-match{padding:9px 10px;color:var(--m)}
+@media(max-width:700px){.f2{grid-template-columns:1fr}}
+
+/* ---------- SellMate-inspired visual refresh ---------- */
+:root{
+  --p:#5140b8;--pl:#f0edff;--bg:#eef0fa;--t:#24243a;--m:#62667c;
+  --b:#e9e9f1;--g:#0f7a52;--a:#c78316;--r:#b83345;
+}
+*{box-sizing:border-box}
+body{font-family:'DM Sans',Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--t);letter-spacing:-.01em}
+#app{margin:22px;min-height:calc(100vh - 44px);background:#f7f7fb;border:1px solid #e9eaf4;border-radius:28px;overflow:hidden;box-shadow:0 18px 60px rgba(46,42,94,.08)}
+aside{width:248px;background:#fff;border-right:1px solid #efeff5;padding:28px 18px 22px;display:flex;flex-direction:column}
+aside h1{font:800 22px/1.2 'Manrope',sans-serif;color:#302b53;letter-spacing:-.045em;margin:2px 10px 30px}
+nav{display:flex;flex-direction:column;gap:5px}
+nav a{position:relative;display:flex;align-items:center;min-height:43px;padding:11px 14px;border-radius:14px;margin:0;color:#55586d;font-size:13.5px;font-weight:500;transition:background .18s,color .18s,transform .18s}
+nav a:hover{background:#f7f6ff;color:var(--p);transform:translateX(2px)}
+nav a.on{background:#f0edff;color:var(--p);font-weight:700}
+nav a.on:before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:3px;border-radius:4px;background:var(--p)}
+section{flex:1;min-width:0;background:#f7f7fb}
+header{min-height:76px;padding:18px 30px;background:rgba(255,255,255,.94);border-bottom:1px solid #ededf4;gap:14px}
+#net{font-size:12px;font-weight:600}
+#who{font-size:13px;color:#55586d}
+#main{padding:28px 30px 36px}
+h2,h3,h4{font-family:'Manrope','DM Sans',sans-serif;letter-spacing:-.035em;color:#27263b}
+h2{font-size:25px;line-height:1.25;font-weight:700;margin:0 0 22px}
+h2 small{display:inline-block;margin-left:5px;color:var(--m);font:400 12px/1.4 'DM Sans',sans-serif;letter-spacing:0}
+h3{font-size:17px;font-weight:700}
+.card{background:#fff;border:1px solid #ededf4;border-radius:20px;padding:20px;box-shadow:0 4px 16px rgba(35,31,75,.025);margin-bottom:18px}
+.grid{gap:14px;margin-bottom:18px}
+.grid .card{padding:20px 21px;min-height:112px;transition:transform .18s,box-shadow .18s}
+.grid .card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(35,31,75,.06)}
+.grid span{font-size:12px;font-weight:500;color:var(--m)}
+.grid b{font:700 27px/1.25 'Manrope',sans-serif;letter-spacing:-.045em;margin-top:10px;color:#26253a}
+input,select,button{font:500 13px/1.35 'DM Sans',sans-serif;padding:10px 13px;border:1px solid #e5e5ef;border-radius:12px;background:#fff;color:#34334b;transition:border-color .15s,box-shadow .15s,background .15s;outline:none}
+input,select{min-height:40px}
+input::placeholder{color:#a2a4b5}
+input:focus,select:focus{border-color:#9b8be8;box-shadow:0 0 0 3px rgba(81,64,184,.1)}
+button{font-weight:600;white-space:normal}
+button:hover:not(:disabled){border-color:#c9c1f3;background:#f8f6ff;color:var(--p)}
+button.p{background:var(--p);color:#fff;border-color:var(--p);box-shadow:0 4px 10px rgba(81,64,184,.14)}
+button.p:hover:not(:disabled){background:#40319f;color:#fff;border-color:#40319f}
+button:disabled{opacity:.48;cursor:not-allowed}
+.f{gap:12px}
+.f label{gap:6px;font-weight:600;color:#666a80;font-size:12px}
+.tag{display:inline-flex;align-items:center;padding:4px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:0}
+.ok{background:#e5f7ef;color:var(--g)}.lo{background:#fff4dc;color:#955e04}.no{background:#ffeaed;color:var(--r)}
+.w{overflow-x:auto;border-radius:14px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+th,td{padding:13px 14px;border-bottom:1px solid #f0f0f5;text-align:left;vertical-align:middle}
+th{background:#f8f8fc;color:var(--m);font-size:11px;font-weight:700;letter-spacing:.025em;white-space:nowrap}
+th:first-child{border-top-left-radius:10px}th:last-child{border-top-right-radius:10px}
+td{color:#45465b}
+tbody tr{transition:background .15s}
+tbody tr:hover td{background:#faf9ff}
+tbody tr:last-child td{border-bottom:0}
+td button{padding:7px 10px;font-size:11.5px;border-radius:9px;margin:2px 1px}
+.r{text-align:right}
+/* Split-panel login inspired by the supplied blue reference */
+body:has(#login:not([hidden])){background:linear-gradient(135deg,#0788e8 0%,#0759a7 54%,#064783 100%);min-height:100vh}
+#login{display:flex;align-items:stretch;width:min(1000px,calc(100% - 48px));max-width:none;min-height:560px;margin:clamp(24px,7vh,72px) auto;padding:0;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 28px 90px rgba(2,35,83,.28);position:relative}
+#login:before{content:"";position:absolute;z-index:2;left:calc(50% - 55px);top:-12%;height:124%;width:125px;background:#fff;border-radius:50%;transform:rotate(-2deg);pointer-events:none}
+#login .login-welcome{position:relative;isolation:isolate;display:flex;flex:1 1 52%;flex-direction:column;justify-content:center;min-width:0;padding:64px 58px;color:#fff;background:linear-gradient(145deg,#087de0 0%,#07549b 80%);overflow:hidden}
+#login .login-welcome:before{content:"";position:absolute;z-index:-1;width:370px;height:370px;border-radius:50%;background:linear-gradient(145deg,#0868ba,#06447f);right:-110px;top:-105px}
+#login .login-welcome:after{content:"";position:absolute;z-index:-1;width:220px;height:220px;border-radius:50%;background:linear-gradient(145deg,#078be9,#0754a0);right:20px;bottom:38px;box-shadow:-250px 100px 0 15px rgba(0,139,239,.62)}
+#login .welcome-kicker{font:700 12px/1.3 'DM Sans',sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.8;margin-bottom:18px}
+#login .login-welcome h2{font:800 clamp(28px,3.4vw,42px)/1.1 'Manrope',sans-serif;letter-spacing:.025em;color:#fff;margin:0 0 14px;max-width:340px}
+#login .login-welcome .welcome-sub{font:700 13px/1.5 'DM Sans',sans-serif;letter-spacing:.11em;text-transform:uppercase;margin:0 0 20px;color:#e4f3ff}
+#login .login-welcome .welcome-copy{max-width:330px;color:rgba(255,255,255,.78);font-size:12px;line-height:1.9;margin:0}
+#login .login-form-panel{position:relative;z-index:3;display:flex;flex:1 1 48%;flex-direction:column;justify-content:center;min-width:0;padding:54px 56px 42px 34px;background:#fff}
+#login .login-title{font:800 30px/1.2 'Manrope',sans-serif;letter-spacing:-.045em;color:#26263a;margin:0 0 8px!important}
+#login .login-hint{font-size:12px;color:#85899b;margin:0 0 26px}
+#login .login-fields{display:flex;flex-direction:column;gap:13px}
+#login input,#login button{width:100%;min-height:47px;border-radius:11px}
+#login input{background:#f4f5f8;border-color:#f0f1f5;padding:13px 15px}
+#login input:focus{background:#fff;border-color:#1682d5;box-shadow:0 0 0 3px rgba(22,130,213,.12)}
+#login .login-primary{background:#06477f;border-color:#06477f;color:#fff;font-weight:700;box-shadow:0 5px 12px rgba(6,71,127,.16)}
+#login .login-primary:hover{background:#053b6b;color:#fff;border-color:#053b6b}
+#login .login-divider{display:flex;align-items:center;gap:12px;color:#9296a5;font-size:11px;margin:17px 0 10px}
+#login .login-divider:before,#login .login-divider:after{content:"";height:1px;flex:1;background:#e6e8ef}
+#login #gbtn{background:#fff;color:#44465a;border:1.5px solid #b9bdc8;font-weight:600;box-shadow:none}
+#login #gbtn:hover{background:#f8faff;border-color:#0876c9;color:#075a9c}
+#login .login-foot{font-size:11px;text-align:center;color:#9296a5;margin:22px 0 0}
+#login .login-foot strong{color:#075a9c;font-weight:700}
+#lerr{font-size:12px;margin-top:12px;white-space:pre-line}
+@media(max-width:760px){#login{width:min(500px,calc(100% - 28px));min-height:0;margin:24px auto;flex-direction:column;border-radius:22px}#login:before{display:none}#login .login-welcome{flex:none;min-height:210px;padding:30px 30px 38px}#login .login-welcome:before{width:250px;height:250px;right:-85px;top:-120px}#login .login-welcome:after{width:110px;height:110px;right:18px;bottom:-55px;box-shadow:-300px 60px 0 10px rgba(0,139,239,.4)}#login .login-welcome h2{font-size:30px}#login .login-welcome .welcome-copy{max-width:280px}#login .login-form-panel{padding:30px;flex:auto}#login .login-title{font-size:27px}}
+@media(max-width:420px){#login .login-welcome{min-height:180px;padding:25px 22px}#login .login-form-panel{padding:25px 22px}#login .login-welcome .welcome-copy{font-size:11px}}
+#md{background:rgba(28,26,49,.42);backdrop-filter:blur(5px)}
+.customer-pane{width:min(1080px,97vw)!important;border-radius:24px 0 0 24px!important;padding:28px!important;box-shadow:-16px 0 55px rgba(22,19,54,.16)}
+.detail-head{padding-bottom:18px;border-bottom:1px solid #eeeef5}
+.detail-head .tag{background:#f0edff;color:var(--p)}
+.summary-grid{gap:12px;margin:16px 0 22px}
+.summary-box{background:#f8f7ff;border:1px solid #ece9ff;padding:16px;border-radius:16px}
+.summary-box span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.035em;color:var(--m)}
+.summary-box b{display:block;font:700 21px/1.3 'Manrope',sans-serif;letter-spacing:-.035em;margin-top:7px;color:#29273e}
+.account-detail{border:1px solid #e9e8f2;border-radius:17px;margin:16px 0;overflow:hidden;background:#fff}
+.account-detail h4{background:#f7f6ff;padding:15px 17px;margin:0;font-size:14px}
+.account-detail .w{padding:0 12px 12px}
+.detail-actions{gap:8px}
+.mbox{background:#fff;width:min(1000px,100%);border-radius:22px;padding:24px;box-shadow:0 18px 55px rgba(22,19,54,.14)}
+.mh{border-radius:13px;font:700 17px/1.2 'Manrope',sans-serif;letter-spacing:.04em;padding:14px 18px}
+.mh.s{background:#5140b8}.mh.r{background:#18855f;text-align:center}
+.sec{background:#f3f2fa;color:#5b5874;font-size:11px;letter-spacing:.12em;border-radius:8px;padding:9px 12px;margin:12px 0}
+.f2{gap:22px}
+.f2 label{color:#666a80;font-size:12px;font-weight:600;gap:8px}
+.f2 label input,.f2 label select{border-radius:10px}
+.mt th{font-size:11px;border:1px solid #e7e5f0}
+.mt.s th{background:#6252bd}.mt.r th{background:#218a65}
+.mt th.g{background:#218a65}
+.mt td{border:1px solid #ecebf3}
+.mt input,.mt select{border:0;border-radius:0;min-height:38px}
+.item-suggestions{border:1px solid #e7e5f0;border-radius:12px;box-shadow:0 14px 35px rgba(30,27,64,.14);overflow:hidden}
+.item-suggestions button{padding:11px 13px;border-bottom:1px solid #f1f0f6}
+.suggest-footer{background:#f8f7ff}
+@media(max-width:1000px){
+ #app{margin:12px;min-height:calc(100vh - 24px);border-radius:22px}
+ aside{width:210px;padding:22px 12px}
+ #main{padding:22px}
+ header{padding:16px 22px}
+}
+@media(max-width:800px){
+ #app{margin:8px;min-height:calc(100vh - 16px);border-radius:18px;flex-direction:column}
+ aside{width:auto;display:block;padding:16px;background:#fff;border-right:0;border-bottom:1px solid #efeff5}
+ aside h1{margin:0 8px 14px;font-size:20px}
+ nav{display:flex;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;gap:5px;padding-bottom:3px}
+ nav a{flex:none;white-space:nowrap;min-height:38px;padding:9px 12px;font-size:12px}
+ nav a.on:before{display:none}
+ #main{padding:18px 14px 24px}
+ header{padding:14px 16px}
+ h2{font-size:22px}
+ .card{padding:15px;border-radius:16px}
+ .customer-pane{width:100%!important;height:100vh;border-radius:0!important;padding:18px!important}
+ .mbox{border-radius:16px;padding:16px}
+}
+@media(max-width:520px){
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grid .card{padding:14px;min-height:94px}
+ .grid b{font-size:22px}
+ .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ header{align-items:flex-start;flex-direction:column}
+ .detail-actions{width:100%}
+ .detail-actions button{flex:1}
+ #md .mbox{margin:auto}
+ @media(max-width:700px){#md{padding:10px}#md .mbox,#md .customer-pane{width:100%!important;max-height:96vh;padding:16px!important;border-radius:18px!important}.summary-grid{grid-template-columns:1fr 1fr}}
+}
+
+#uiDialog{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(28,26,49,.48);backdrop-filter:blur(6px)}#uiDialog.on{display:flex}.ui-dialog-card{width:min(440px,100%);background:#fff;border:1px solid #ededf4;border-radius:22px;padding:26px;box-shadow:0 24px 80px rgba(22,19,54,.24)}.ui-dialog-card h3{margin:0 0 8px;font:700 19px/1.3 'Manrope',sans-serif}.ui-dialog-card p{margin:0 0 16px;color:var(--m);white-space:pre-line}.ui-dialog-card input,.ui-dialog-card textarea,.ui-dialog-card select{width:100%;margin:6px 0 18px}.ui-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.ui-dialog-actions button{min-width:88px}
+
+/* Breadcrumb customer/account/DR workspace */
+.breadcrumbs{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 22px;color:var(--m);font-size:13px}.breadcrumbs button{border:0;background:transparent;padding:4px 0;color:var(--p);font-weight:600}.breadcrumbs strong{color:var(--t)}.trail-workspace h2{margin:4px 0 8px}.trail-workspace .muted{color:var(--m);margin:0 0 18px}.trail-workspace h3{margin:22px 0 10px}.trail-workspace .card{border-radius:16px}.trail-workspace table td,.trail-workspace table th{padding:12px 14px}
+
+/* Sales modal field sizing: use the available column width instead of shrinking long names. */
+#md .mbox:not(.modal-form){width:min(1180px,96vw);max-width:1180px}
+#md .mbox:not(.modal-form) .f2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+#md .mbox:not(.modal-form) .f2>div{min-width:0}
+#md .mbox:not(.modal-form) .f2 label{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;min-width:0;margin:0 0 12px}
+#md .mbox:not(.modal-form) .f2 label input,
+#md .mbox:not(.modal-form) .f2 label select,
+#md .mbox:not(.modal-form) .f2 .item-search{display:block;width:100%;min-width:0;max-width:none;flex:none}
+#md .mbox:not(.modal-form) .f2 .item-search input{width:100%;min-width:0}
+#md .mbox:not(.modal-form) .item-suggestions{min-width:0;width:100%}
+@media(max-width:700px){#md .mbox:not(.modal-form) .f2{grid-template-columns:minmax(0,1fr)}}
+
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#27263b;color:#fff;padding:11px 20px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:200}#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* Sales and Restock entry fit one view: only the item table scrolls. */
+#md .mbox.entry{display:flex;flex-direction:column;max-height:calc(100vh - 48px);padding:18px 24px}
+.entry>*{flex:none}
+.entry>.w{flex:0 1 auto;min-height:160px;overflow:auto;border-radius:10px}
+.entry .sec{margin:0 0 10px;padding:6px 12px}
+.entry .mt th{position:sticky;top:0;z-index:2;padding:10px 14px}
+.mt .item-suggestions{overflow-y:auto}
+.entry .mt td.r,.entry .mt input[type=number]{text-align:center}
+.entry .mt input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.entry .mt input[type=number]::-webkit-inner-spin-button,.entry .mt input[type=number]::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0}
+.f4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;margin-bottom:12px}
+.f4 label{display:flex;flex-direction:column;gap:5px;min-width:0;color:#666a80;font-size:12px;font-weight:600}
+.f4 .item-search{min-width:0}
+.f4 .item-search input{border:1px solid #e5e5ef;border-radius:12px}
+.entry-foot{display:flex;align-items:center;gap:8px;padding-top:12px}
+.entry-foot button:first-child{margin-right:auto}
+.entry-foot span{margin:0 12px;font-size:15px}
+.entry-foot label{display:flex;align-items:center;gap:6px;margin-left:8px;color:#666a80;font-size:12px;font-weight:600}
+.entry-foot label b{color:var(--t);font-size:13px}
+.entry-foot input{width:90px;text-align:center}
+@media(max-width:700px){.f4{grid-template-columns:repeat(2,minmax(0,1fr))}#md .mbox.entry{max-height:calc(100vh - 20px)}.entry-foot{flex-wrap:wrap}}
+
+/* Per-user permissions */
+.mbox:has(.perm-list){width:min(520px,100%)}
+.perm-list{display:grid;gap:2px;margin:14px 0}
+.perm-list label{display:flex;align-items:center;gap:10px;padding:7px 4px;cursor:pointer}
+.perm-list input{min-height:0;width:17px;height:17px;flex:none}
+
+/* Sidebar: groups, icons, collapsed state */
+nav a{min-height:40px;padding:9px 14px;gap:12px;text-decoration:none}
+nav svg,#navBtn svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav a:focus-visible,button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+nav,.nav-g{gap:2px}
+.nav-g{display:flex;flex-direction:column}
+.nav-g:not(:has(a:not([hidden]))){display:none}
+.nav-g>b{margin:14px 14px 4px;color:var(--m);font-size:12px;font-weight:600}
+.hl{display:flex;align-items:center;gap:12px}
+#navBtn{display:grid;place-items:center;width:40px;height:40px;padding:0}
+@media(min-width:801px){
+ .mini aside{width:72px;padding-left:12px;padding-right:12px;position:relative;z-index:2}
+ .mini aside h1{margin-left:0;margin-right:0;text-align:center;font-size:20px}
+ .mini nav a{justify-content:center;padding:9px 0}
+ .mini nav a:hover{transform:none}
+ .mini .nav-g>b{height:1px;margin:10px 8px;background:var(--b);overflow:hidden;color:transparent}
+ /* the label stays in the page for screen readers and doubles as the tooltip */
+ .mini nav a span{position:absolute;left:calc(100% + 10px);padding:6px 10px;border-radius:8px;background:#27263b;color:#fff;font-size:12px;font-weight:500;white-space:nowrap;opacity:0;pointer-events:none}
+ .mini nav a:hover span,.mini nav a:focus-visible span{opacity:1}
+}
+@media(max-width:800px){
+ #navBtn,.nav-g>b{display:none}
+ .nav-g{display:contents}
+ nav a{gap:8px}
+ nav svg{width:17px;height:17px}
+}
+
+/* Second line under a price */
+.sub{display:block;color:var(--m);font-size:12px;white-space:nowrap}
+
+/* Restock actions */
+button.g{color:#18855f;border-color:#18855f}
+button.g:hover:not(:disabled){background:#eaf7f1;color:#13704f;border-color:#13704f}
+
+/* Stock history: laid out like a paper stock card */
+.hist-head h2{margin:0 0 4px}
+.hist-head p{margin:0;color:var(--m)}
+.hist-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.hist-tabs [aria-pressed=true]{background:var(--pl);color:var(--p);border-color:var(--p)}
+.hist-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;color:var(--m)}
+.stock-card{font-variant-numeric:tabular-nums}
+.stock-card .sub{white-space:normal}
+.stock-card .day th{background:none;padding:20px 14px 6px;color:var(--t);font-size:13px;letter-spacing:0;border-bottom:0}
+.stock-card .bal{font-weight:700}
+.stock-card .neg{color:var(--r)}
+.stock-card tr.adj td,.stock-card tbody tr.adj:hover td{background:#fff4dc;color:#7a4c02}
+.stock-card tr.adj .sub{color:inherit}
+.adjust{margin-top:18px;padding:18px;border:1px solid var(--p);border-radius:14px;color:var(--m);font-size:12px;font-weight:600}
+.adjust-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:560px}
+.adjust output{display:block;margin-top:6px;color:var(--t);font:700 24px/40px 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.adjust-nums input,.adjust-note input{display:block;width:100%;margin-top:6px}
+.adjust-nums input{font-size:18px}
+.adjust fieldset{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;padding:0;border:0}
+.adjust legend{padding:0;margin-bottom:6px}
+.adjust fieldset label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid #e5e5ef;border-radius:12px;color:var(--t);font-size:13px;cursor:pointer}
+.adjust fieldset label:has(:checked){background:var(--pl);border-color:var(--p);color:var(--p)}
+.adjust fieldset label:focus-within{outline:2px solid var(--p);outline-offset:2px}
+.adjust fieldset input{min-height:0;width:16px;height:16px;margin:0;accent-color:var(--p);box-shadow:none}
+.adjust .detail-actions{justify-content:flex-end;margin-top:16px}
+
+/* Page title with its add button, and the add modals */
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.page-head h2{margin:0}
+#md .add-form{width:min(620px,100%)}
+.add-form .detail-head{align-items:center;margin-bottom:18px}
+.add-form .detail-head h2{margin:0}
+.add-form .f{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.add-form p{margin:0;color:var(--m);font-size:13px}
+.add-form .detail-actions{justify-content:flex-end;margin-top:20px}
+.card.w>#q{margin-bottom:12px}
+
+/* Customer page */
+.breadcrumbs button{min-height:0}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 10px}
+.trail-workspace .section-head h3{margin:0}
+.trail-workspace .detail-head .muted{margin:0}
+.owed{margin:18px 0 0;color:var(--m)}
+.owed b{display:block;color:var(--t);font:700 27px/1.3 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.owed b.due{color:var(--r)}
+.trail-workspace td.r{font-variant-numeric:tabular-nums}
+td.empty{padding:24px 14px;text-align:center;color:var(--m)}
+.add-form .wide{grid-column:1/-1}
+
+/* Borrow */
+.add-form .hist-tabs{margin:0}
+.add-form label.check{display:flex;flex-direction:row;align-items:center;gap:8px}
+.add-form label.check input{width:18px;height:18px;min-height:0;flex:none}
+.add-form [data-pay][hidden]{display:none}
+.add-form .mt th{background:#f7f7fc;color:var(--m)}
+.add-form .mt th:first-child{width:90px}
+.add-form .mt th:last-child{width:110px}
+td.r .tag{white-space:nowrap}
+.card.w>#q{width:min(320px,100%)}
+.add-form .mt td.r{padding:0 12px}
+.add-form .mt .item-search{min-width:0}
+@media(max-width:600px){.add-form .mt th{padding:10px 6px}.add-form .mt th:first-child{width:66px}.add-form .mt th:last-child{width:66px}}
+</style>
+<!-- Throwaway mockup. All numbers and names are samples; nothing here reads or writes Firestore. -->
+<style>
+body{font-size:15px}
+h2{margin:0 0 4px}h3{margin:0 0 4px}
+p{margin:0}.mute{color:var(--m)}
+.card{margin-bottom:18px}.card>p.mute{margin-bottom:14px;max-width:70ch}
+.seg{display:inline-flex;gap:4px;padding:4px;background:#ecebf6;border-radius:14px}
+.seg button{border:0;background:none;min-height:38px;padding:8px 14px;color:#4b4e63}
+.seg [aria-pressed=true]{background:#fff;color:var(--p);box-shadow:0 1px 4px #0002}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:20px 0 12px;padding:2px 2px 8px}
+.tabs button{flex:none;min-height:44px;padding:10px 16px}
+.tabs [aria-selected=true]{background:var(--p);border-color:var(--p);color:#fff}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:18px 28px;margin:16px 0}
+.nums span,.nums small{display:block;color:var(--m);font-size:13px}
+.nums b{display:block;font:700 27px/1.3 Manrope,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid #cfd0dd}
+.bars button{flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:0;background:none;display:flex;align-items:flex-end;justify-content:center}
+.bars i{display:block;width:100%;max-width:34px;border-radius:4px 4px 0 0;background:#b9b0ea}
+.bars .now i{background:var(--p)}.bars button:hover i,.bars button:focus-visible i{background:#40319f}
+.axis{display:flex;gap:3px;color:var(--m);font-size:12px}.axis span{flex:1;min-width:0;text-align:center;white-space:nowrap}
+.read{min-height:24px;margin:0 0 10px!important;font-weight:600}
+.iss{border-top:1px solid #e9e9f1}.iss summary{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:center;padding:15px 4px;cursor:pointer;list-style:none}
+.iss summary::-webkit-details-marker{display:none}.iss summary b{font-weight:600}
+.iss summary .amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.iss summary:focus-visible{outline:2px solid var(--p);border-radius:8px}
+.iss .tag{justify-self:start}
+.iss .in{padding:0 4px 18px 104px;display:grid;gap:9px;max-width:78ch}
+.iss dt{color:var(--m);font-size:13px}.iss dd{margin:0}.iss dl{margin:0;display:grid;gap:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{min-height:42px}
+.row{display:grid;grid-template-columns:minmax(90px,150px) 1fr auto;gap:12px;align-items:center;padding:7px 0}
+.row div{height:14px;border-radius:4px;background:#efeef7}.row i{display:block;height:100%;border-radius:4px;background:var(--p)}
+.row b{font-variant-numeric:tabular-nums}
+.good{margin:0;padding:0;list-style:none;display:grid;gap:8px}.good li{display:flex;gap:10px;align-items:baseline}
+td.r{font-variant-numeric:tabular-nums}table{font-size:14px}th{white-space:normal}
+.feed{list-style:none;margin:0;padding:0}.feed li{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:11px 0;border-top:1px solid #f0f0f5}
+.new{background:#e8e4ff;color:#40319f}
+.note{border:1px dashed #b9b0ea;border-radius:16px;padding:16px 20px;margin-top:26px;background:#fbfaff}
+.note summary{cursor:pointer;font-weight:600}.note table{margin-top:12px;background:#fff}
+.headrow{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+@media(max-width:800px){#app{margin:0;border-radius:0;border:0}aside{display:none}#main{padding:16px}header{padding:12px 16px}
+ .iss summary{grid-template-columns:1fr auto}.iss summary .tag{grid-column:1/-1}.iss .in{padding-left:4px}.feed li{grid-template-columns:1fr;gap:2px}
+ .card{padding:16px}.row{grid-template-columns:96px 1fr auto}.nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.nums b{font-size:21px}}
+</style></head><body>
+<div id="app"><aside><h1>EBS</h1><nav id="nav" aria-label="Main"></nav></aside>
+<section><header><span class="mute" id="sample"></span><div class="seg" role="group" aria-label="Language / Wika"><button type="button" data-l="en">English</button><button type="button" data-l="tl">Tagalog</button></div></header>
+<div id="main"></div></section></div><div id="toast" role="status"></div>
+<script>
+let L='en',tab='now',days=7,kind='all',who='all',done=new Set();
+try{L=localStorage.mockLang||'en'}catch(e){}
+const t=(en,tl)=>L==='tl'?tl:en,$=s=>document.querySelector(s);
+const p=n=>'₱'+Math.round(n).toLocaleString('en-PH');
+const sum=a=>a.reduce((x,y)=>x+y,0);
+
+/* ---- sample data ---- */
+const SALES=[38,41,36,44,52,61,0,40,39,43,47,55,58,0,42,45,40,49,51,66,0,37,46,44,50,57,70,0,48,31.4].map(x=>x*1000);
+const EARN=SALES.map((s,i)=>Math.round(s*(.23+(i%5-2)*.004)));
+const dayOf=i=>new Date(2026,10,23+i);
+const dname=(i,o)=>dayOf(i).toLocaleDateString(L==='tl'?'fil-PH':'en-PH',o);
+const HOURS=[['8',2],['9',4],['10',5],['11',3],['12',1],['1',4],['2',3]];
+const DEBT=[['JM Construction',52000,45],['Dela Cruz Builders',32000,21],['Reyes Hardware',18750,63],['JM Construction',16500,5],['Lim Residence',12400,12],['Santos Residence',8700,0]];
+const LASTPAID={'JM Construction':38,'Dela Cruz Builders':0,'Reyes Hardware':null,'Lim Residence':null,'Santos Residence':null};
+const SOON=[['Masonry nail 3in',0,3],['Cement 40kg',46,18],['Tie wire #16',9,2.1],['White paint 4L',11,1.9],['PVC pipe 1/2',30,4.5]];
+const SLOW=[['Chandelier 6-light',3,62,13500],['Water heater 3.5kW',2,88,9800],['Floor tile, brown',40,71,7200]];
+const TOP=[['Cement 40kg',126,14200],['White paint 4L',13,9850],['Rebar 10mm',94,8400],['PVC pipe 1/2',32,5600],['Masonry nail 3in',21,3900]];
+
+const issues=()=>[
+ {id:'cash',k:'money',s:'no',amt:850,isNew:1,go:'staff',
+  h:t('Yesterday\'s cash was ₱850 short','Kulang ng ₱850 ang cash kahapon'),
+  w:t('The drawer should have had ₱27,300. Carla counted ₱26,450 at closing.','Dapat ₱27,300 ang laman ng kaha. ₱26,450 ang nabilang ni Carla sa pagsasara.'),
+  y:t('It could be wrong change, an unrecorded expense, or missing money.','Puwedeng maling sukli, gastos na hindi nailista, o nawawalang pera.'),
+  d:t('Ask Carla if anything was paid from the drawer yesterday.','Tanungin si Carla kung may binayaran gamit ang pera sa kaha kahapon.')},
+ {id:'void',k:'people',s:'no',amt:7350,go:'staff',
+  h:t('3 cash sales were cancelled after 5 PM','3 cash na benta ang kinansela pagkalipas ng 5 PM'),
+  w:t('Carla cancelled all three on Friday and Saturday. Reason typed: "wrong entry".','Si Carla ang nagkansela ng tatlo noong Biyernes at Sabado. Dahilang nakasulat: "wrong entry".'),
+  y:t('A cancelled cash sale puts items back in the count, but the items or the money may already be gone.','Bumabalik sa bilang ang paninda kapag kinansela, pero baka wala na ang paninda o ang pera.'),
+  d:t('Check the 3 receipts and count those items on the shelf.','Tingnan ang 3 resibo at bilangin ang mga panindang iyon sa istante.')},
+ {id:'debt',k:'money',s:'no',amt:68500,go:'owe',
+  h:t('JM Construction owes a lot and is still buying on credit','Malaki ang utang ng JM Construction at umuutang pa rin'),
+  w:t('Their oldest unpaid sale is 45 days old. Their last payment was 38 days ago. They took ₱16,500 more 5 days ago.','45 araw na ang pinakamatagal nilang utang. 38 araw na mula noong huling bayad. Umutang pa sila ng ₱16,500 limang araw na ang nakalipas.'),
+  y:t('This one customer holds almost half of all the money owed to you.','Halos kalahati ng lahat ng pautang mo ay nasa kanila.'),
+  d:t('Call them, and tell staff to stop their credit until they pay.','Tawagan sila, at sabihan ang staff na huwag munang magpautang hangga\'t hindi nagbabayad.')},
+ {id:'stock',k:'stock',s:'lo',amt:null,go:'stock',
+  h:t('5 items are out or will run out within a week','5 paninda ang ubos na o mauubos sa loob ng isang linggo'),
+  w:t('Masonry nails are already out. Cement has about 2 days left.','Ubos na ang masonry nail. Mga 2 araw na lang ang semento.'),
+  y:t('Cement earns you the most. No stock means customers buy elsewhere.','Semento ang pinakamalaki ang kita. Kapag wala, sa iba bibili ang customer.'),
+  d:t('Order cement today. The suggested quantities are in Stock.','Umorder ng semento ngayon. Nasa Paninda ang mungkahing dami.')},
+ {id:'hand',k:'stock',s:'lo',amt:4900,go:'staff',
+  h:t('14 drill bit sets were removed from the count by hand','14 drill bit set ang binawas sa bilang nang mano-mano'),
+  w:t('Carla changed it from 22 to 8 yesterday. Reason typed: "recount".','Binago ni Carla mula 22 papuntang 8 kahapon. Dahilang nakasulat: "recount".'),
+  y:t('These items were not sold and not marked as lost, so nobody has explained where they went.','Hindi ito naibenta at hindi rin nailista na nawala, kaya walang paliwanag kung nasaan.'),
+  d:t('Ask someone else to count the drill bit sets again.','Ipabilang ulit sa ibang tao ang drill bit set.')},
+ {id:'loss',k:'money',s:'lo',amt:420,go:'sales',
+  h:t('GI sheets were sold for less than we paid','Naibenta ang GI sheet nang mas mura sa puhunan'),
+  w:t('Ana sold 12 sheets at ₱380 each. We paid ₱415 each.','Nagbenta si Ana ng 12 piraso sa ₱380 bawat isa. ₱415 ang puhunan natin.'),
+  y:t('We lost ₱35 on every sheet.','Lugi tayo ng ₱35 sa bawat piraso.'),
+  d:t('Raise the selling price, or ask Ana who approved the discount.','Taasan ang presyo, o tanungin si Ana kung sino ang pumayag sa tawad.')},
+ {id:'late',k:'people',s:'lo',amt:null,go:'staff',
+  h:t('6 Saturday sales were only typed in on Monday','6 na benta noong Sabado ang Lunes na nailista'),
+  w:t('Ana recorded them on Monday between 8:05 and 8:40 AM.','Nailista ni Ana noong Lunes, 8:05 hanggang 8:40 AM.'),
+  y:t('Late entries make Saturday\'s cash and stock hard to check.','Mahirap tuloy i-check ang cash at paninda noong Sabado.'),
+  d:t('Ask staff to record each sale while the customer is there.','Sabihan ang staff na ilista ang benta habang nandoon pa ang customer.')}];
+
+const FEED=()=>[
+ ['Ana',t('Today, 2:31 PM','Ngayon, 2:31 PM'),t('Sold ₱2,150 to a walk-in customer. Cash.','Nagbenta ng ₱2,150 sa walk-in. Cash.')],
+ ['Ana',t('Today, 1:48 PM','Ngayon, 1:48 PM'),t('Received ₱6,000 cash from Dela Cruz Builders for old credit.','Tumanggap ng ₱6,000 cash mula sa Dela Cruz Builders para sa lumang utang.')],
+ ['Ana',t('Today, 11:20 AM','Ngayon, 11:20 AM'),t('Sold ₱8,700 on credit to Santos Residence.','Nagpautang ng ₱8,700 na paninda sa Santos Residence.')],
+ ['Ben',t('Today, 9:15 AM','Ngayon, 9:15 AM'),t('Received a delivery of 60 PVC elbows from Pacific Supply.','Tumanggap ng 60 PVC elbow mula sa Pacific Supply.')],
+ ['Carla',t('Yesterday, 5:42 PM','Kahapon, 5:42 PM'),t('Changed the drill bit set count from 22 to 8. Reason: "recount".','Binago ang bilang ng drill bit set mula 22 papuntang 8. Dahilan: "recount".')],
+ ['Carla',t('Yesterday, 3:10 PM','Kahapon, 3:10 PM'),t('Changed the price of white paint 4L from ₱720 to ₱745.','Binago ang presyo ng white paint 4L mula ₱720 papuntang ₱745.')],
+ ['Ana',t('Yesterday, 8:05 AM','Kahapon, 8:05 AM'),t('Started typing in 6 sales dated Saturday.','Nagsimulang maglista ng 6 na benta na may petsang Sabado.')],
+ ['Carla',t('Saturday, 5:51 PM','Sabado, 5:51 PM'),t('Cancelled a ₱3,200 cash sale. Reason: "wrong entry".','Kinansela ang ₱3,200 na cash na benta. Dahilan: "wrong entry".')]];
+
+const TERMS=[
+ ['Receivables','Who owes us','May utang sa atin'],['Charge','On credit','Utang'],
+ ['COGS / Cost','What we paid for the items','Puhunan'],['Gross profit','What we earned','Kita'],['Base price','Supplier price','Presyo ng supplier'],
+ ['Reverse / Void','Cancel sale','Kanselahin ang benta'],['Adjustment','Count changed by hand','Binago ang bilang'],['Restock level','Low-stock warning at','Magbabala kapag ganito na lang'],
+ ['Restock Records','Deliveries received','Mga dumating na paninda'],['Stock Ledger','Stock in and out','Pasok at labas ng paninda'],['Inventory valuation','Money tied up in stock','Perang nasa paninda'],
+ ['Reconcile','Fix stock count','Ayusin ang bilang'],['Sync Conflicts','Records that did not save','Mga hindi na-save'],['Audit Log','Who did what','Sino ang gumawa'],['Encoder','Cashier','Kahera']];
+
+/* ---- pieces ---- */
+const num=(l,v,s='')=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`;
+const table=(h,rows)=>`<div class="w"><table><thead><tr>${h.map(([x,r])=>`<th class="${r?'r':''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][1]?'r':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const bar=(l,v,mx,txt)=>`<div class="row"><span>${l}</span><div><i style="width:${v/mx*100}%"></i></div><b>${txt}</b></div>`;
+const seg=(name,cur,opts)=>`<div class="seg" role="group">${opts.map(([v,l])=>`<button type="button" data-set="${name}" data-v="${v}" aria-pressed="${String(cur)===String(v)}">${l}</button>`).join('')}</div>`;
+const chart=(vals,labels,texts,nowI)=>{const mx=Math.max(...vals);return `<p class="read" aria-live="polite">${texts[nowI]}</p><div class="bars">${vals.map((v,i)=>`<button type="button" class="${i===nowI?'now':''}" data-read="${texts[i]}" aria-label="${texts[i]}"><i style="height:${v/mx*100}%"></i></button>`).join('')}</div><div class="axis" aria-hidden="true">${labels.map(l=>`<span>${l}</span>`).join('')}</div>`};
+const daysAgo=n=>n===0?t('Today','Ngayon'):t(n+' days','%d araw'.replace('%d',n));
+
+/* ---- views ---- */
+const views={
+ now(){
+  const all=issues(),open=all.filter(i=>!done.has(i.id)),list=open.filter(i=>kind==='all'||i.k===kind),usual=sum([1,8,15,22].map(i=>SALES[i]))/4;
+  const label={no:t('Act today','Asikasuhin'),lo:t('Check','Tingnan')};
+  return `<div class="card"><div class="headrow" style="margin-bottom:14px"><div><h3>${t('Needs your attention','Kailangan mong tingnan')}</h3><p class="mute">${t('Most urgent first. Open one to see what happened and what to do.','Una ang pinaka-urgent. Buksan para makita ang nangyari at ang gagawin.')}</p></div>
+  ${seg('kind',kind,[['all',t('All','Lahat')],['money',t('Money','Pera')],['stock',t('Stock','Paninda')],['people',t('Staff','Staff')]])}</div>
+  ${list.map(i=>`<details class="iss"><summary><span class="tag ${i.s}">${label[i.s]}</span><b>${i.h}</b><span class="amt">${i.amt?p(i.amt):''}</span></summary><div class="in"><dl><div><dt>${t('What happened','Ano ang nangyari')}</dt><dd>${i.w}</dd></div><div><dt>${t('Why it matters','Bakit mahalaga')}</dt><dd>${i.y}</dd></div><div><dt>${t('What to do','Ano ang gagawin')}</dt><dd>${i.d}</dd></div></dl>${i.isNew?`<span class="tag new">${t('Needs a new step: staff count the cash at closing','Kailangan ng bagong hakbang: magbilang ng cash sa pagsasara')}</span>`:''}<div class="acts"><button class="p" data-set="tab" data-v="${i.go}">${t('See details','Tingnan ang detalye')}</button><button data-done="${i.id}">${t('Mark as checked','Na-check ko na')}</button></div></div></details>`).join('')||`<p class="mute">${t('Nothing left to check here.','Wala nang kailangang tingnan dito.')}</p>`}
+  ${done.size?`<p style="margin-top:14px"><button id="undo">${t(`Bring back ${done.size} checked`,`Ibalik ang ${done.size} na-check`)}</button></p>`:''}</div>
+  <div class="card"><h3>${t('Today so far','Ngayong araw')}</h3><p class="mute">${t('Tuesday, December 22, as of 2:40 PM','Martes, Disyembre 22, hanggang 2:40 PM')}</p>
+  <div class="nums">${num(t('Total sold','Kabuuang benta'),p(31400),t(`A usual full Tuesday is ${p(usual)}`,`Karaniwang buong Martes: ${p(usual)}`))}
+  ${num(t('What we earned','Kita'),p(EARN[29]),t('After what we paid for the items','Bawas na ang puhunan'))}
+  ${num(t('Cash that should be in the drawer','Cash na dapat nasa kaha'),p(24200),t('₱18,200 sales + ₱6,000 credit payment','₱18,200 benta + ₱6,000 bayad sa utang'))}
+  ${num(t('Sold on credit','Inutang ngayon'),p(8700),t('Not paid yet','Hindi pa bayad'))}</div>
+  <h3>${t('Is the store running?','Tumatakbo ba ang tindahan?')}</h3><p class="mute">${t('Sales recorded each hour. First one was at 8:12 AM, the latest at 2:31 PM.','Bilang ng benta bawat oras. Una: 8:12 AM. Pinakahuli: 2:31 PM.')}</p>
+  ${chart(HOURS.map(h=>h[1]),HOURS.map((h,i)=>h[0]+(i<4?' AM':' PM')),HOURS.map((h,i)=>`${h[0]} ${i<4?'AM':'PM'}: ${h[1]} ${t(h[1]===1?'sale':'sales','benta')}`),6)}</div>
+  <div class="card"><h3>${t('Checked, no problem','Na-check, walang problema')}</h3><ul class="good" style="margin-top:12px">${[t('Every sale was saved properly','Na-save nang maayos ang lahat ng benta'),t('No item has a count below zero','Walang panindang negatibo ang bilang'),t('No borrowed item is past its return date','Walang hiniram na lampas na sa petsa ng balik'),t('No sales record was deleted','Walang binurang benta')].map(x=>`<li><span class="tag ok">OK</span>${x}</li>`).join('')}</ul></div>`},
+
+ sales(){
+  const n=30-days,S=SALES.slice(n),E=EARN.slice(n),s=sum(S),e=sum(E),prev=days===7?sum(SALES.slice(16,23)):1262000,ch=Math.round((s/prev-1)*100),k=days===7?1:4.2;
+  const lab=S.map((_,i)=>days===7?dname(n+i,{weekday:'short'}):i%7===0?dname(n+i,{month:'short',day:'numeric'}):'');
+  const txt=S.map((v,i)=>`${dname(n+i,{weekday:'short',month:'short',day:'numeric'})}: ${v?t(`${p(v)} sold, ${p(E[i])} earned`,`${p(v)} benta, ${p(E[i])} kita`):t('closed','sarado')}`);
+  return `<div class="card"><div class="headrow"><h3>${t('How much did we make?','Magkano ang kinita natin?')}</h3>${seg('days',days,[[7,t('Last 7 days','Huling 7 araw')],[30,t('Last 30 days','Huling 30 araw')]])}</div>
+  <div class="nums">${num(t('Total sold','Kabuuang benta'),p(s),t(`${Math.abs(ch)}% ${ch<0?'less':'more'} than the ${days} days before`,`${Math.abs(ch)}% na mas ${ch<0?'mababa':'mataas'} sa nakaraang ${days} araw`))}
+  ${num(t('What we paid for those items','Puhunan sa mga nabenta'),p(s-e))}
+  ${num(t('What we earned','Kita'),p(e),t('Before rent, pay, and electricity','Hindi pa bawas ang upa, sahod, at kuryente'))}
+  ${num(t('Earned from every ₱100 sold','Kita sa bawat ₱100 na benta'),p(e/s*100))}</div>${chart(S,lab,txt,S.length-1)}</div>
+  <div class="card"><h3>${t('How customers paid','Paano nagbayad ang customer')}</h3><div style="margin-top:10px">${[[t('Cash','Cash'),.58],[t('On credit','Utang'),.28],[t('Check','Tseke'),.14]].map(([l,x])=>bar(l,x,.58,p(s*x))).join('')}</div></div>
+  <div class="card"><h3>${t('Items that earned the most','Panindang pinakamalaki ang kita')}</h3><p class="mute">${t('Never let these run out.','Huwag hayaang maubos ang mga ito.')}</p>${table([[t('Item','Paninda')],[t('Sold','Nabenta'),1],[t('Earned','Kita'),1]],TOP.map(([a,q,m])=>[a,Math.round(q*k),p(m*k)]))}</div>`},
+
+ owe(){
+  const tot=sum(DEBT.map(d=>d[1])),groups=[[t('0 to 7 days','0 hanggang 7 araw'),0,7],[t('8 to 30 days','8 hanggang 30 araw'),8,30],[t('31 to 60 days','31 hanggang 60 araw'),31,60],[t('Over 60 days','Higit 60 araw'),61,1e9]].map(([l,a,b])=>[l,sum(DEBT.filter(d=>d[2]>=a&&d[2]<=b).map(d=>d[1]))]),mx=Math.max(...groups.map(g=>g[1]));
+  const by=Object.entries(DEBT.reduce((o,[c,a,d])=>{(o[c]??=[0,0]);o[c][0]+=a;o[c][1]=Math.max(o[c][1],d);return o},{})).sort((a,b)=>b[1][1]-a[1][1]),old=sum(groups.slice(2).map(g=>g[1]));
+  return `<div class="card"><h3>${t('Who owes us money?','Sino ang may utang sa atin?')}</h3><div class="nums">${num(t('Total owed to us','Kabuuang utang sa atin'),p(tot),t(`${by.length} customers`,`${by.length} customer`))}${num(t('Unpaid for over 30 days','Higit 30 araw nang hindi bayad'),p(old),t('Collect these first','Ito ang unang singilin'))}${num(t('Collected in the last 7 days','Nasingil sa huling 7 araw'),p(21500))}</div>
+  <h3>${t('How long unpaid','Gaano na katagal')}</h3>${groups.map(([l,v])=>bar(l,v,mx,p(v))).join('')}</div>
+  <div class="card"><h3>${t('Who to collect from first','Sino ang unang sisingilin')}</h3><p class="mute">${t('Longest unpaid first.','Una ang pinakamatagal nang hindi bayad.')}</p>${table([[t('Customer','Customer')],[t('Owes','Utang'),1],[t('Oldest unpaid sale','Pinakamatagal na utang')],[t('Last payment','Huling bayad')]],by.map(([c,[a,d]])=>[c+(d>30?` <span class="tag no">${t('Collect now','Singilin na')}</span>`:''),p(a),daysAgo(d),LASTPAID[c]==null?t('None yet','Wala pa'):LASTPAID[c]?t(LASTPAID[c]+' days ago',LASTPAID[c]+' araw na'):daysAgo(0)]))}</div>
+  <div class="card"><h3>${t('Items we must return to other stores','Panindang dapat nating isauli sa ibang tindahan')}</h3>${table([[t('Store','Tindahan')],[t('Item','Paninda')],[t('Left to return','Isasauli pa'),1],[t('Return by','Isauli bago')]],[['Mabuhay Hardware','Angle bar 1in',6,t('December 28','Disyembre 28')]])}</div>`},
+
+ stock(){
+  return `<div class="card"><h3>${t('What is happening to our stock?','Kumusta ang paninda natin?')}</h3><div class="nums">${num(t('Money tied up in stock','Perang nasa paninda'),p(842300),t('What we paid for everything on the shelf','Puhunan sa lahat ng nasa istante'))}${num(t('Will run out within a week','Mauubos sa loob ng isang linggo'),SOON.length,t('Including 1 already out','Kasama ang 1 na ubos na'))}${num(t('Not selling','Hindi nabebenta'),p(sum(SLOW.map(x=>x[3]))),t('No sale in 60 days or more','Walang benta sa 60 araw o higit pa'))}${num(t('Lost or damaged, last 7 days','Nawala o nasira, huling 7 araw'),p(360))}</div></div>
+  <div class="card"><h3>${t('Order these soon','Umorder na ng mga ito')}</h3><p class="mute">${t('Based on how fast each item sold in the last 30 days. The order amount is enough for 14 days.','Batay sa bilis ng benta sa huling 30 araw. Sapat para sa 14 araw ang mungkahing order.')}</p>${table([[t('Item','Paninda')],[t('Left','Natitira'),1],[t('Sold per day','Benta bawat araw'),1],[t('Lasts for','Tatagal ng')],[t('Order','Umorder ng'),1]],SOON.map(([a,q,r])=>[a,q,r,q?t(`About ${Math.floor(q/r)} days`,`Mga ${Math.floor(q/r)} araw`):`<span class="tag no">${t('Out','Ubos na')}</span>`,`<b>${Math.ceil(r*14-q)}</b>`]))}</div>
+  <div class="card"><h3>${t('Not selling: money stuck on the shelf','Hindi nabebenta: perang natutulog')}</h3><p class="mute">${t('Try a lower price or a better spot, and do not order more.','Subukang ibaba ang presyo o ilipat ng puwesto, at huwag munang umorder.')}</p>${table([[t('Item','Paninda')],[t('Left','Natitira'),1],[t('Last sold','Huling nabenta')],[t('We paid','Puhunan'),1]],SLOW.map(([a,q,d,v])=>[a,q,t(d+' days ago',d+' araw na'),p(v)]))}</div>`},
+
+ staff(){
+  const f=FEED().filter(x=>who==='all'||x[0]===who);
+  return `<div class="card"><h3>${t('Who did what?','Sino ang gumawa ng ano?')}</h3><p class="mute">${t('Last 7 days. A high number is a reason to ask, not proof that someone did wrong.','Huling 7 araw. Dahilan ito para magtanong, hindi patunay na may ginawang mali.')}</p>
+  ${table([[t('Name','Pangalan')],[t('Sales recorded','Nailistang benta'),1],[t('Amount','Halaga'),1],[t('Sales cancelled','Kinanselang benta'),1],[t('Sales edited','Binagong benta'),1],[t('Counts changed by hand','Binagong bilang'),1],[t('Typed in late','Late na nailista'),1]],[[`Ana <small class="sub">${t('Cashier','Kahera')}</small>`,142,p(231900),0,0,0,'<b>6</b>'],[`Carla <small class="sub">${t('Manager','Manager')}</small>`,31,p(68500),'<b>3</b>',5,1,0],[`Ben <small class="sub">${t('Stock','Taga-paninda')}</small>`,0,p(0),0,0,0,0]])}</div>
+  <div class="card"><h3>${t('Cash count at closing','Bilang ng cash sa pagsasara')} <span class="tag new">${t('New step for staff','Bagong hakbang para sa staff')}</span></h3><p class="mute">${t('Staff type the cash they counted. The app compares it with what should be there.','Ita-type ng staff ang nabilang na cash. Ikukumpara ito ng app sa dapat na laman.')}</p>${table([[t('Day','Araw')],[t('Should be','Dapat'),1],[t('Counted','Nabilang'),1],[t('Result','Resulta')]],[[t('Monday','Lunes'),p(27300),p(26450),`<span class="tag no">${t('Short ₱850','Kulang ₱850')}</span>`],[t('Saturday','Sabado'),p(41200),p(41200),`<span class="tag ok">${t('Exact','Tama')}</span>`],[t('Friday','Biyernes'),p(33800),p(33850),`<span class="tag lo">${t('Over ₱50','Sobra ₱50')}</span>`]])}</div>
+  <div class="card"><div class="headrow" style="margin-bottom:10px"><h3>${t('Everything that happened','Lahat ng nangyari')}</h3>${seg('who',who,[['all',t('Everyone','Lahat')],['Ana','Ana'],['Ben','Ben'],['Carla','Carla']])}</div><ul class="feed">${f.map(([n,w,x])=>`<li><span class="mute">${w}</span><span><b>${n}</b> · ${x}</span></li>`).join('')}</ul></div>`}
+};
+
+function render(){
+ document.documentElement.lang=L==='tl'?'fil':'en';
+ document.querySelectorAll('[data-l]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===L));
+ $('#sample').textContent=t('Mockup with sample data','Mockup lang, sample ang data');
+ $('#nav').innerHTML=[[0,'Dashboard','Dashboard'],[0,'Daily Sales','Benta Ngayon'],[0,'Sales Records','Lahat ng Benta'],[0,'Customers','Mga Customer'],[0,'Who Owes Us','May Utang sa Atin'],[0,'Borrowed and Lent','Hiram at Pahiram'],[0,'Products','Mga Paninda'],[0,'Deliveries Received','Dumating na Paninda'],[0,'Stock In and Out','Pasok at Labas'],[1,'Analytics','Analytics'],[0,'Users','Mga User']].map(([on,e,f])=>`<a href="#" class="${on?'on':''}" ${on?'aria-current="page"':''}>${t(e,f)}</a>`).join('');
+ const n=issues().filter(i=>!done.has(i.id)),u=n.filter(i=>i.s==='no').length;
+ $('#main').innerHTML=`<p class="mute">Analytics</p><h2>${u?t(`The store is running. ${u} ${u===1?'thing needs':'things need'} you today.`,`Tumatakbo ang tindahan. ${u} ang kailangan mong asikasuhin ngayon.`):t('The store is running. Nothing urgent today.','Tumatakbo ang tindahan. Walang urgent ngayon.')}</h2>
+ <p class="mute">${t('You last looked on Saturday. Since then:','Huli kang tumingin noong Sabado. Mula noon:')} <b>${p(SALES[28]+SALES[29])}</b> ${t('sold in 49 sales.','ang benta, 49 na transaksyon.')}</p>
+ <div class="tabs" role="tablist">${[['now',t('Today','Ngayon')+(n.length?` (${n.length})`:'')],['sales',t('Sales and earnings','Benta at kita')],['owe',t('Who owes us','May utang')],['stock',t('Stock','Paninda')],['staff',t('Staff activity','Gawa ng staff')]].map(([k,l])=>`<button type="button" role="tab" aria-selected="${tab===k}" data-set="tab" data-v="${k}">${l}</button>`).join('')}</div>
+ ${views[tab]()}
+ <details class="note"><summary>${t('Mockup note: proposed simpler words for the whole app','Tala: mungkahing mas simpleng salita para sa buong app')}</summary>${table([[t('Word now','Salita ngayon')],['English'],['Tagalog']],TERMS)}</details>`;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,#nav a');if(!b)return;
+ if(b.matches('#nav a')){e.preventDefault();if(!b.classList.contains('on')){const o=$('#toast');o.textContent=t('Only Analytics works in this mockup.','Analytics lang ang gumagana sa mockup.');o.classList.add('on');setTimeout(()=>o.classList.remove('on'),2200)}return}
+ const d=b.dataset;
+ if(d.l){L=d.l;try{localStorage.mockLang=L}catch(e){}}
+ else if(d.set==='tab'){tab=d.v;scrollTo(0,0)}
+ else if(d.set==='days')days=+d.v;
+ else if(d.set==='kind')kind=d.v;
+ else if(d.set==='who')who=d.v;
+ else if(d.done)done.add(d.done);
+ else if(b.id==='undo')done.clear();
+ else if(d.read){b.closest('.card').querySelector('.read').textContent=d.read;return}
+ else return;
+ render();
+});
+for(const ev of['mouseover','focusin'])document.addEventListener(ev,e=>{const b=e.target.closest?.('[data-read]');if(b)b.closest('.card').querySelector('.read').textContent=b.dataset.read});
+render();
+</script></body></html>

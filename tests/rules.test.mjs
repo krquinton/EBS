@@ -20,7 +20,7 @@ const check = (name, got, allowed) => { n++; if (got !== (allowed ? 200 : 403)) 
 
 await commit('root', [
   set('meta/app', { bootstrapped: true }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
-  set('products/p', { name: 'a', sku: 's', unit: 'pc', restock: 1, stock: 5, cost: 1, price: 2, active: true }),
+  set('products/p', { name: 'a', sku: 's', unit: 'pc', restock: 1, stock: 5, cost: 1, price: 2, active: true }), set('products/owed', { name: 'o', stock: 5, cost: 1, owe: 100000 }), set('borrows/b', { dir: 'in', lines: [1], open: true, by: 'x' }),
   set('customers/c', { name: 'c', active: true, by: 'x' }), set('customers/c/accounts/a', { code: '1', description: 'd', total: 0, active: true, by: 'x' }),
   set('sales/s', { total: 5, lines: [1], paid: 0, open: true, by: 'x', byName: 'x', notes: '' }), set('restocks/r', { total: 5, by: 'x' }),
   set('syncConflicts/k', { status: 'OPEN', by: 'x' })]);
@@ -28,7 +28,7 @@ await commit('root', [
 // operation -> permissions of which any one is enough
 let seq = 0; const id = c => `${c}/n${seq++}`, mv = type => u => commit(u, [set(id('movements'), { type, qty: 1, by: u })]);
 const up = (path, data) => u => commit(u, [upd(path, Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '*' ? ++seq : v === '~' ? 'v' + ++seq : v])))]);
-const readers = ['sales', 'saleAdmin', 'reports', 'customers', 'archive'];
+const readers = ['sales', 'saleAdmin', 'reports', 'customers', 'archive', 'analytics'];
 const ops = {
   'create sale': [u => commit(u, [set(id('sales'), { total: 1, lines: [1], by: u })]), 'sales'],
   'record payment': [u => commit(u, [set(id('payments'), { amount: 1, by: u })]), 'sales'],
@@ -36,19 +36,31 @@ const ops = {
   'edit sale': [up('sales/s', { notes: '~' }), 'saleAdmin'], 'void sale': [up('sales/s', { rev: '~' }), 'saleAdmin'],
   'read sales': [u => list(u, 'sales'), ...readers], 'read payments': [u => list(u, 'payments'), ...readers], 'read customers': [u => list(u, 'customers'), ...readers],
   'add customer': [u => commit(u, [set(id('customers'), { name: 'n', by: u })]), 'customers'], 'edit customer': [up('customers/c', { name: '~' }), 'customers'],
+  'edit customer TIN': [up('customers/c', { tin: '~' }), 'customers'],
+  'mark partner store': [up('customers/c', { partner: true, name: '~' }), 'customers'],
   'archive customer': [up('customers/c', { deletedBy: '~' }), 'archive'],
   'add account': [u => commit(u, [set(id('customers/c/accounts'), { code: '1', description: 'd', total: 0, by: u })]), 'customers'],
   'edit account': [up('customers/c/accounts/a', { code: '~' }), 'customers'], 'archive account': [up('customers/c/accounts/a', { deleteReason: '~' }), 'archive'],
   'create restock': [u => commit(u, [set(id('restocks'), { total: 1, by: u })]), 'restock'], 'reverse restock': [up('restocks/r', { reversalReason: '~' }), 'reverse'],
-  'read restocks': [u => list(u, 'restocks'), 'restock', 'reverse'],
+  'read restocks': [u => list(u, 'restocks'), 'restock', 'reverse', 'analytics'],
   'add product': [u => commit(u, [set(id('products'), { name: 'n', price: 1, cost: 1, stock: 0 })]), 'products'],
   'edit product': [up('products/p', { name: '~' }), 'products'], 'delete product': [up('products/p', { deleteReason: '~' }), 'reverse'],
   'change price': [up('products/p', { price: '*' }), 'price', 'reverse'], 'change cost': [up('products/p', { cost: '*' }), 'cost', 'restock', 'reverse'],
+  'restock base price': [up('products/p', { stock: '*', cost: '*', base: '*' }), 'restock', 'reverse'], 'price updated chip': [up('products/p', { price: '*', priceWas: '*', priceAt: '~' }), 'price', 'reverse'],
   'change stock': [up('products/p', { stock: '*' }), 'sales', 'restock', 'count', 'saleAdmin', 'reverse'],
   'stock + price together': [up('products/p', { stock: '*', price: '*' }), 'reverse'], 'unknown product field': [up('products/p', { hack: '~' })],
   'movement SALE': [mv('SALE'), 'sales'], 'movement RESTOCK': [mv('RESTOCK'), 'restock'], 'movement OPENING': [mv('OPENING'), 'products'], 'movement ADJUSTMENT': [mv('ADJUSTMENT'), 'count'],
   'movement REVERSAL': [mv('REVERSAL'), 'saleAdmin'], 'movement RESTOCK_REVERSAL': [mv('RESTOCK_REVERSAL'), 'reverse'], 'movement unknown': [mv('HACK')],
-  'stock count': [u => commit(u, [set(id('stockCounts'), { by: u })]), 'count'], 'read audit': [u => list(u, 'auditLogs'), 'audit'], 'resolve conflict': [up('syncConflicts/k', { resolution: '~' }), 'audit'],
+  'stock count': [u => commit(u, [set(id('stockCounts'), { by: u })]), 'count'], 'read audit': [u => list(u, 'auditLogs'), 'audit', 'analytics'], 'resolve conflict': [up('syncConflicts/k', { resolution: '~' }), 'audit'],
+  'record borrow': [u => commit(u, [set(id('borrows'), { dir: 'in', lines: [1], by: u })]), 'sales'], 'borrow with bad direction': [u => commit(u, [set(id('borrows'), { dir: 'x', lines: [1], by: u })])],
+  'read borrows': [u => list(u, 'borrows'), ...readers], 'settle borrow': [up('borrows/b', { paid: '~' }), 'sales', 'saleAdmin'], 'rewrite borrow lines': [up('borrows/b', { lines: '~' })],
+  'movement BORROW_IN': [mv('BORROW_IN'), 'sales'], 'movement BORROW_IN_RETURN': [mv('BORROW_IN_RETURN'), 'sales'], 'movement LEND_OUT': [mv('LEND_OUT'), 'sales'], 'movement LEND_RETURN': [mv('LEND_RETURN'), 'sales'],
+  'stock + owe': [up('products/p', { stock: '*', owe: '*' }), 'sales', 'saleAdmin'], 'lent only': [up('products/p', { lent: '*' }), 'sales', 'saleAdmin'],
+  'pay for borrowed item': [u => commit(u, [upd('products/owed', { cost: ++seq, owe: 100000 - seq })]), 'sales'],
+  'cost history, borrow paid': [u => commit(u, [set(id('priceHistory'), { type: 'COST', src: 'Borrow paid', by: u })]), 'sales', 'price', 'cost', 'restock', 'products', 'reverse'],
+  'cost history, other source': [u => commit(u, [set(id('priceHistory'), { type: 'COST', src: 'Manual', by: u })]), 'price', 'cost', 'restock', 'products', 'reverse'],
+  'read checks': [u => list(u, 'checks'), 'analytics'], 'check stock problem': [u => commit(u, [set('checks/stock_low_a', { on: true, by: u })]), 'analytics'], 'check money problem': [u => commit(u, [set('checks/money_debt_a', { on: true, by: u })]), 'analytics'],
+  'check staff problem': [u => commit(u, [set('checks/staff_cancel_a', { on: true, by: u })])], 'check under another name': [u => commit(u, [set('checks/stock_low_b', { on: true, by: 'x' })])],
   'list users': [u => list(u, 'users')], 'edit another user': [up('users/none', { active: true })], 'create user': [u => commit(u, [set(id('users'), { role: 'encoder' })])],
 };
 const only = Object.fromEntries(keys.map(k => [k, Object.fromEntries(keys.map(x => [x, x === k]))]));
@@ -62,12 +74,15 @@ for (const [name, [run, ...need]] of Object.entries(ops)) {
   for (const u of ['none', 'off', 'stranger']) check(`${name} as ${u}`, await run(u), false);
   if (need.length) check(`${name} as superadmin`, await run('boss'), true);
 }
+check('encoder cannot change cost while owe goes up', await commit('encoder', [upd('products/owed', { cost: ++seq, owe: 200000 })]), false);
+check('encoder cannot change cost and stock while paying', await commit('encoder', [upd('products/owed', { cost: ++seq, stock: 99, owe: 1 })]), false);
 check('user cannot grant own permissions', await commit('encoder', [upd('users/encoder', { perms: defaultPerms('admin') })]), false);
 check('admin cannot become superadmin', await commit('admin', [upd('users/admin', { role: 'superadmin' })]), false);
 check('stranger cannot become superadmin', await commit('stranger', [set('users/stranger', { role: 'superadmin', active: true })]), false);
 check('superadmin cannot change own role', await commit('boss', [upd('users/boss', { role: 'admin' })]), false);
 check('superadmin can change permissions', await commit('boss', [upd('users/encoder', { perms: defaultPerms('inventory') })]), true);
 check('superadmin can demote another superadmin', await commit('boss', [upd('users/boss2', { role: 'admin' })]), true);
+check('superadmin can check staff problems', await commit('boss', [set('checks/staff_cancel_a', { on: true, by: 'boss' })]), true);
 check('unknown role rejected', await commit('boss', [upd('users/encoder', { role: 'god' })]), false);
 check('sale cannot be recorded under another name', await commit('boss', [set('sales/fake', { total: 1, lines: [1], by: 'encoder' })]), false);
 // biggest batches the app sends: a 100-product import and a 60-line sale

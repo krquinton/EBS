@@ -2,20 +2,20 @@
 async function voidSale(id){
   const s=D.find(x=>x.id===id);
   if(s.paid>0||s.adj||Object.values(s.ret||{}).some(v=>v>0))return uiAlert('Cannot void: a payment or return has already been recorded.');
-  if(!await uiConfirm(`Reverse DR ${s.dr||'—'} (${peso(s.total)})? This restores stock and retains the transaction in history.`))return;const why=await uiPrompt('Reason for voiding (required)');if(!why)return;
+  if(!await uiConfirm(`Reverse DR ${s.dr||'—'} (${peso(s.total)})? ${s.borrow?'The item goes back to They owe on the Borrow page. Stock does not change.':'This restores stock and retains the transaction in history.'}`))return;const why=await uiPrompt('Reason for voiding (required)');if(!why)return;
   const bt=fs.batch(),date=today();
-  s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.qty,type:'REVERSAL',ref:id,date,by:me.uid,byName:me.name,cost:l.cost,reason:why,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(l.qty)})});
+  if(s.borrow)reopenLent(bt,s);else s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.qty,type:'REVERSAL',ref:id,date,by:me.uid,byName:me.name,cost:l.cost,reason:why,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(l.qty)})});
   bt.update(fs.doc('sales/'+id),{rev:{by:me.uid,byName:me.name,reason:why,date},open:false,borrowOpen:false});
-  aud(bt,'SALE_VOID','sales',id,{dr:s.dr,total:s.total},{voided:true},why);send(bt,'Na-void ang benta (nagawa ang reversal sa ledger).');
+  aud(bt,'SALE_VOID','sales',id,{dr:s.dr,total:s.total},{voided:true},why);send(bt,s.borrow?'Payment reversed. The item is open again on the Borrow page.':'Sale voided. The reversal is in the stock ledger.');
 }
 async function reconcile(){
-  if(!navigator.onLine)return uiAlert('Kailangan ng internet.');
-  if(!await uiConfirm('Babasahin ang buong ledger (maraming reads sa Spark quota). Continue?'))return;
+  if(!navigator.onLine)return uiAlert('This needs an internet connection.');
+  if(!await uiConfirm('This reads the entire stock ledger and uses many Firestore reads. Continue?'))return;
   try{
     const s=await C('movements').get({source:'server'}),sum={};s.forEach(d=>{const m=d.data();sum[m.pid]=(sum[m.pid]||0)+m.qty});
-    const bad=ids().filter(i=>(sum[i]||0)!==stk(i));if(!bad.length)return uiAlert('Tugma ang lahat ng stock sa ledger.');
-    if(!await uiConfirm(bad.map(i=>`${P[i].name}: stock ${stk(i)}, ledger ${sum[i]||0}`).join('\n')+'\n\nI-set ang stock ayon sa ledger?'))return;
-    const bt=fs.batch();bad.forEach(i=>{bt.update(fs.doc('products/'+i),{stock:sum[i]||0});aud(bt,'RECONCILE','products',i,{stock:stk(i)},{stock:sum[i]||0},'Ledger reconcile')});send(bt,'Na-reconcile.');
+    const bad=ids().filter(i=>(sum[i]||0)!==stk(i));if(!bad.length)return uiAlert('All stock matches the ledger.');
+    if(!await uiConfirm(bad.map(i=>`${P[i].name}: stock ${stk(i)}, ledger ${sum[i]||0}`).join('\n')+'\n\nSet stock to match the ledger?'))return;
+    const bt=fs.batch();bad.forEach(i=>{bt.update(fs.doc('products/'+i),{stock:sum[i]||0});aud(bt,'RECONCILE','products',i,{stock:stk(i)},{stock:sum[i]||0},'Ledger reconcile')});send(bt,'Stock reconciled.');
   }catch(e){uiAlert(e.message)}
 }
 function conflicts(){
@@ -34,13 +34,13 @@ async function resolveC(id){
   aud(bt,'CONFLICT_RESOLVE','syncConflicts',id,{status:'OPEN'},{status:'RESOLVED',resolution:a},r);send(bt,'Resolved.');
 }
 function audit(){
-  return `<h2>Audit Log <small>pinakabagong 200</small></h2><div class="card w"><input id="q" placeholder="Search…" oninput="filt()" style="margin-bottom:8px"><table><thead><tr><th>Date<th>Who<th>Action<th>Record<th>Before → After<th>Reason</tr></thead><tbody id="tb">${D.map(a=>`<tr><td>${fmt(a.at)}<td>${esc(a.byName)} (${esc(a.role)})<td>${esc(a.action)}<td>${esc(a.entity)}/${esc(String(a.eid||'').slice(0,6))}<td><small>${esc(JSON.stringify(a.before))} → ${esc(JSON.stringify(a.after))}</small><td>${esc(a.reason)}</tr>`).join('')}</tbody></table></div>`;
+  return `<h2>Audit Log <small>latest 200</small></h2><div class="card w"><input id="q" placeholder="Search…" oninput="filt()" style="margin-bottom:8px"><table><thead><tr><th>Date<th>Who<th>Action<th>Record<th>Before → After<th>Reason</tr></thead><tbody id="tb">${D.map(a=>`<tr><td>${fmt(a.at)}<td>${esc(a.byName)} (${esc(a.role)})<td>${esc(a.action)}<td>${esc(a.entity)}/${esc(String(a.eid||'').slice(0,6))}<td><small>${esc(JSON.stringify(a.before))} → ${esc(JSON.stringify(a.after))}</small><td>${esc(a.reason)}</tr>`).join('')}</tbody></table></div>`;
 }
 function toggleU(u,v){const bt=fs.batch();bt.update(fs.doc('users/'+u),{active:v});aud(bt,v?'USER_ENABLE':'USER_DISABLE','users',u,{active:!v},{active:v},'');bt.commit().catch(x=>uiAlert(x.message))}
 
 /* ---------- product CSV template + import ---------- */
 let IMP=[],IMPFN='';
-const expTpl=()=>csv([['Name','SKU','Unit','Opening Stock','Cost','Price','Restock Level'],['Sample: Hammer 16oz (burahin ang row na ito)','HM-16','pc',24,150,225,5]],'product-template');
+const expTpl=()=>csv([['Name','SKU','Unit','Opening Stock','Cost','Price','Restock Level'],['Sample: Hammer 16oz (delete this row)','HM-16','pc',24,150,225,5]],'product-template');
 function csvParse(t){
   t=t.replace(/^\ufeff/,'');const rows=[];let r=[],c='',q=false;
   for(let i=0;i<t.length;i++){const ch=t[i];
@@ -73,7 +73,7 @@ function prepImport(rows,fn){
   $('#md').classList.add('on');
 }
 async function doImport(){
-  const ok=IMP.filter(x=>!x.err);if(!ok.length)return;if(!await uiConfirm(`I-import ang ${ok.length} product?`))return;
+  const ok=IMP.filter(x=>!x.err);if(!ok.length)return;if(!await uiConfirm(`Import ${ok.length} product(s)?`))return;
   $('#ib').disabled=true;const date=today();let n=0;
   try{
     for(let i=0;i<ok.length;i+=100){
@@ -86,11 +86,11 @@ async function doImport(){
         if(x.stock>0)bt.set(nid('movements'),{pid:r.id,qty:x.stock,type:'OPENING',ref:r.id,date,by:me.uid,byName:me.name,cost,at:TS});
       });
       aud(bt,'PRODUCT_IMPORT','products','batch',null,{count:ch.length},IMPFN);
-      const p=bt.commit();if(navigator.onLine)await p;else p.catch(e=>uiAlert('Na-reject ng server: '+e.message));
+      const p=bt.commit();if(navigator.onLine)await p;else p.catch(e=>uiAlert('Rejected by the server: '+e.message));
       n+=ch.length;
     }
     uiAlert(navigator.onLine?`Imported ${n} product(s).`:'Saved offline; sync pending.');closeM();
-  }catch(e){uiAlert(`Na-import ang ${n} product bago nag-error: ${e.message}. Buksan ulit ang import para sa natitira (mamarkahan na duplicate ang na-import na).`);closeM()}
+  }catch(e){uiAlert(`Imported ${n} product(s) before an error: ${e.message}. Import the file again for the rest; products already imported will be marked as duplicates.`);closeM()}
 }
 
 /* ---------- users (superadmin) ---------- */
@@ -99,14 +99,15 @@ const rolesFor=u=>Object.keys(ROLES).filter(r=>u.login!=='password'||['encoder',
 const roleOpts=(list,sel)=>list.map(r=>`<option value="${r}" ${r===sel?'selected':''}>${ROLES[r]}</option>`).join('');
 function users(){
   const rq=Object.keys(Q);
-  return `<h2>Users</h2><div class="card"><h3 style="margin-top:0">Add encoder or inventory user</h3><form class="f" onsubmit="addUser(event)"><label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required></label><label>Password (min 6)<input id="up" type="password" minlength="6" autocomplete="new-password" required></label><label>Role<select id="ur">${roleOpts(['encoder','inventory'],'encoder')}</select></label><label>&nbsp;<button class="p">Create user</button></label></form><small style="color:var(--m)">For an admin: ask them to use "Continue with Google" on the login page, then approve the request here.</small></div>
+  return `<div class="page-head"><h2>Users</h2><button class="p" onclick="openAddUser()">+ Add user</button></div>
   ${rq.length?`<div class="card w"><h3 style="margin-top:0">Access requests (Google sign-in)</h3><table>${rq.map(u=>`<tr><td>${esc(Q[u].name)}<td>${esc(Q[u].email)}<td><button onclick="approve('${u}')">Approve as admin</button> <button onclick="rejectReq('${u}')">Reject</button></tr>`).join('')}</table></div>`:''}
   <div class="card w"><table><tr><th>Name<th>Email<th>Role<th>Active<th>Permissions</tr>${Object.keys(U).map(u=>{const x=U[u],self=u===me.uid,n=PERMS.filter(([k])=>x.perms?.[k]===true).length;return `<tr><td>${esc(x.name)}<td>${esc(x.email)}<td>${self?ROLES[x.role]+' (you)':`<select aria-label="Role of ${esc(x.name)}" onchange="setRole('${u}',this.value)">${roleOpts(rolesFor(x),x.role)}</select>`}<td>${self?'—':`<input type="checkbox" aria-label="${esc(x.name)} is active" ${x.active?'checked':''} onchange="toggleU('${u}',this.checked)">`}<td>${x.role==='superadmin'?'Full access':`<button onclick="editPerms('${u}')">${n} of ${PERMS.length} · Edit</button>`}</tr>`}).join('')}</table></div>`;
 }
-async function addUser(e){
-  e.preventDefault();const f=e.target,name=$('#un').value.trim(),email=$('#ue').value.trim(),pw=$('#up').value,role=$('#ur').value,a=firebase.initializeApp(cfg,'x'+Date.now());
+const openAddUser=()=>openAdd('Add user',`<label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required></label><label>Password (min 6)<input id="up" type="password" minlength="6" autocomplete="new-password" required></label><label>Role<select id="ur">${roleOpts(['encoder','inventory'],'encoder')}</select></label>`,'addUser','For an admin: ask them to use "Continue with Google" on the login page, then approve the request here.');
+async function addUser(){
+  const name=$('#un').value.trim(),email=$('#ue').value.trim(),pw=$('#up').value,role=$('#ur').value,a=firebase.initializeApp(cfg,'x'+Date.now());
   try{const c=await a.auth().createUserWithEmailAndPassword(email,pw),uid=c.user.uid,bt=fs.batch();
-    bt.set(fs.doc('users/'+uid),{name,email,role,perms:defaultPerms(role),login:'password',active:true,by:me.uid,at:TS});aud(bt,'USER_CREATE','users',uid,null,{name,role},'');await bt.commit();f.reset();uiAlert(ROLES[role]+' account created.')}
+    bt.set(fs.doc('users/'+uid),{name,email,role,perms:defaultPerms(role),login:'password',active:true,by:me.uid,at:TS});aud(bt,'USER_CREATE','users',uid,null,{name,role},'');await bt.commit();closeM();toast(ROLES[role]+' account created.')}
   catch(x){uiAlert('Failed: '+x.message)}finally{try{await a.auth().signOut()}catch(_){}a.delete()}
 }
 function approve(uid){const r=Q[uid],bt=fs.batch();bt.set(fs.doc('users/'+uid),{name:r.name||r.email,email:r.email,role:'admin',perms:defaultPerms('admin'),login:'google',active:true,by:me.uid,at:TS});bt.delete(fs.doc('requests/'+uid));aud(bt,'USER_APPROVE','users',uid,null,{role:'admin'},'');bt.commit().catch(x=>uiAlert(x.message))}
