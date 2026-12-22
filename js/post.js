@@ -1,5 +1,6 @@
 /* ---------- builds the writes for each posting, shared by the desktop and the phone page (m/) ---------- */
 // Callers check the input first. Each returns the batch and the outbox entry for queue() or send().
+const listed=lines=>lines.map(l=>`${l.qty} ${l.name}`).join(', '); // in the label, so a rejected record can be typed again
 const stamp=()=>({by:me.uid,byName:me.name,at:TS});
 function buildSale(s){ // UUID transaction ID; external document numbers are optional
   const r=transactionRef('sales'),bt=fs.batch(),total=s.lines.reduce((a,l)=>a+l.qty*l.price,0),{date,customer,account,mode,dr,po,si,notes}=s;
@@ -23,7 +24,7 @@ function buildRestock(s){ // supplier is its record: id, name, lastDate. Reads t
   });
   const {supplier}=s,rec={date,supplier:supplier.name,supplierId:supplier.id,due:s.due,paid:0,open:total>0,ref:s.ref,notes:s.notes,lines,subtotal:sub,other,delivery,total,...stamp()};
   bt.set(r,rec);if(date>(supplier.lastDate||''))bt.update(fs.doc('suppliers/'+supplier.id),{lastDate:date});
-  return{bt,id:r.id,total,rec:{id:r.id,...rec},meta:{col:'restocks',id:r.id,label:`Restock ${supplier.name} · ${peso(total)}`}};
+  return{bt,id:r.id,total,rec:{id:r.id,...rec},meta:{col:'restocks',id:r.id,label:`Restock ${supplier.name} · ${peso(total)} · ${listed(lines)}`}};
 }
 function buildPrice(pid,price,reason){
   const bt=fs.batch(),h=nid('priceHistory'),old=P[pid].price;
@@ -40,7 +41,7 @@ function buildBorrow({dir,partner,partnerId,date,due,notes,lines}){
   const r=transactionRef('borrows'),bt=fs.batch(),n=dir==='in'?1:-1;
   bt.set(r,{dir,partner,partnerId,date,due,notes,lines,ret:{},paid:{},open:true,...stamp()});
   lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:n*l.qty,type:dir==='in'?'BORROW_IN':'LEND_OUT',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{stock:inc(n*l.qty),[IN_OUT[dir].field]:inc(l.qty)})});
-  return{bt,id:r.id,meta:{col:'borrows',id:r.id,label:`${IN_OUT[dir].title} · ${partner}`}};
+  return{bt,id:r.id,meta:{col:'borrows',id:r.id,label:`${IN_OUT[dir].title} · ${partner} · ${listed(lines)}`}};
 }
 function buildSettle({b,l,kind,q,price,date,mode}){
   const pid=l.pid,bt=fs.batch(),field=IN_OUT[b.dir].field,up={[field]:inc(-q)},h=nid('borrowReturns');

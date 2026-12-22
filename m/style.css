@@ -88,3 +88,4 @@ mark{background:#ffe9a8;color:inherit}
 .wipe{padding:0 12px;font-weight:600}.money small{margin-right:6px;flex:none}.f.np{margin:10px 0 0}.pay{margin-top:20px}.err.lines{margin:-4px 0 8px}
 .warn.moved{background:var(--al);margin:10px 0 0}.moved .two{margin-top:8px}.moved .alt{padding:0 6px}.count{flex:none}.count b{font-size:20px}.sheet .err:empty{display:none}.sheet .err{margin:0 0 12px}
 .name{font-size:21px}.open{margin:-8px 0 14px}.gap{margin-bottom:14px}.step.many{width:max-content;margin-top:5px}.step.many input{width:80px;min-height:48px;margin:0;border-radius:0}
+.sum small{color:var(--m)}
