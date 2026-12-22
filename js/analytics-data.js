@@ -56,8 +56,7 @@ function anlCalc(A,P,now=Date.now()){
   const live=ok.filter(s=>s.date===day&&s.at&&anlDate(s.at)===day).sort((a,b)=>a.at-b.at),hour=s=>new Date(s.at+288e5).getUTCHours(),hours=[];
   if(live.length)for(let h=hour(live[0]);h<=Math.max(hour(live.at(-1)),anlDate(now)===day?new Date(now+288e5).getUTCHours():0);h++)hours.push([h,live.filter(s=>hour(s)===h).length]);
   const same=[7,14,21,28].map(n=>anlTotals(A,anlAdd(day,-n),anlAdd(day,-n))).filter(x=>x.n),T=anlTotals(A,day,day);
-  const oldCash=pays.filter(p=>p.date===day&&p.method==='Cash').reduce((n,p)=>n+p.amount,0),refunds=rets.filter(r=>r.date===day&&A.sales[r.sale]?.mode==='Cash').reduce((n,r)=>n+r.amount,0);
-  const today={...T,oldCash,refunds,drawer:T.Cash+oldCash-refunds,hours,firstAt:live[0]?.at,lastAt:live.at(-1)?.at,usual:same.length>1?same.reduce((n,x)=>n+x.sold,0)/same.length:0};
+  const today={...T,hours,firstAt:live[0]?.at,lastAt:live.at(-1)?.at,usual:same.length>1?same.reduce((n,x)=>n+x.sold,0)/same.length:0};
   // who owes us
   const owe={};
   for(const s of sales)if(isOwed(s)){const k=s.customerId||s.customer.trim().toLowerCase(),d=Math.max(0,anlGap(s.date,day)),o=owe[k]??={name:s.customer,owed:0,oldest:0,paid:0,fresh:[],debts:[],lastPay:''},b=saleBalance(s);o.owed+=b;o.oldest=Math.max(o.oldest,d);o.paid+=s.paid;o.debts.push([d,b]);if(s.date>=week)o.fresh.push(s)}

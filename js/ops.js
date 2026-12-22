@@ -11,7 +11,7 @@ async function postRet(id){
   if(!ls.length)return uiAlert('Enter a return quantity.');if(!reason)return uiAlert('A reason is required.');
   if(ls.some(l=>l.q>l.qty-((s.rtn||{})[l.pid]||0)))return uiAlert('The quantity is more than can be returned.');
   const amt=ls.reduce((a,l)=>a+l.q*l.price,0),cg=ls.filter(l=>l.res).reduce((a,l)=>a+l.q*l.cost,0),bt=fs.batch(),date=today(),r=nid('returns');
-  bt.set(r,{sale:id,dr:s.dr,customer:s.customer,date,lines:ls.map(l=>({pid:l.pid,name:l.name,qty:l.q,price:l.price,cost:l.cost,resalable:l.res})),amount:amt,cogs:cg,reason,by:me.uid,byName:me.name,at:TS});
+  bt.set(r,{sale:id,mode:s.mode,dr:s.dr,customer:s.customer,date,lines:ls.map(l=>({pid:l.pid,name:l.name,qty:l.q,price:l.price,cost:l.cost,resalable:l.res})),amount:amt,cogs:cg,reason,by:me.uid,byName:me.name,at:TS});
   const up={adj:inc(amt)};ls.forEach(l=>up['rtn.'+l.pid]=inc(l.q));
   if(s.mode==='Charge')up.open=(s.total-s.paid-(s.adj||0)-amt)>0;
   bt.update(fs.doc('sales/'+id),up);
@@ -47,11 +47,11 @@ async function runRep(){
   const f=$('#g_from').value,t=$('#g_to').value,q=n=>C(n).where('date','>=',f).where('date','<=',t).get();
   $('#rep').textContent='Loading…';
   try{
-    const [s,r]=await Promise.all([q('sales'),q('returns')]);let rev=0,cogs=0,lost=0,bor=0;const col={Cash:0,Check:0,Charge:0};
+    const [s,r,x]=await Promise.all([q('sales'),q('returns'),q('expenses')]),spent=total(x.docs,d=>d.data().amount);let rev=0,cogs=0,lost=0,bor=0;const col={Cash:0,Check:0,Charge:0};
     s.forEach(d=>{const x=d.data();if(x.rev||x.deleted)return;const c=x.lines.reduce((a,l)=>a+l.qty*l.cost,0);if(x.mode==='Lost')lost+=c;else if(x.mode==='Borrow')bor++;else{rev+=x.total;cogs+=c;col[x.mode]+=x.total}});
     let rr=0,rc=0;r.forEach(d=>{rr+=d.data().amount;rc+=d.data().cogs});
     const gp=rev-rr-(cogs-rc),row=(a,b,bold)=>`<tr><td>${bold?'<b>'+a+'</b>':a}<td class="r">${bold?'<b>'+b+'</b>':b}</tr>`;
-    $('#rep').innerHTML=`<table>${row('Cash',peso(col.Cash))}${row('Check',peso(col.Check))}${row('Charge',peso(col.Charge))}${row('Gross sales',peso(rev))}${row('Less: returns',peso(rr))}${row('Net sales',peso(rev-rr))}${row('COGS (weighted avg cost snapshot, net of resalable returns)',peso(cogs-rc))}${row('Gross profit',peso(gp)+(rev-rr?' · '+(gp/(rev-rr)*100).toFixed(1)+'%':''),1)}${row('Inventory losses (Lost, at cost; excluded from profit)',peso(lost))}${bor?row('Older borrow records (not sales)',bor):''}</table><small style="color:var(--m)">Operational estimate: uses the cost snapshot at the time of sale. Cost may be inaccurate if stock was negative at that time.</small>`;
+    $('#rep').innerHTML=`<table>${row('Cash',peso(col.Cash))}${row('Check',peso(col.Check))}${row('Charge',peso(col.Charge))}${row('Gross sales',peso(rev))}${row('Less: returns',peso(rr))}${row('Net sales',peso(rev-rr))}${row('COGS (weighted avg cost snapshot, net of resalable returns)',peso(cogs-rc))}${row('Gross profit',peso(gp)+(rev-rr?' · '+(gp/(rev-rr)*100).toFixed(1)+'%':''),1)}${row('Less: expenses',peso(-spent))}${row('Profit after expenses',peso(gp-spent),1)}${row('Inventory losses (Lost, at cost; excluded from profit)',peso(lost))}${bor?row('Older borrow records (not sales)',bor):''}</table><small style="color:var(--m)">Operational estimate: uses the cost snapshot at the time of sale. Cost may be inaccurate if stock was negative at that time.</small>`;
   }catch(e){$('#rep').textContent='Error: '+e.message}
 }
 function ledger(){

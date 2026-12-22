@@ -23,7 +23,7 @@ function start(){
   if(started)return;started=true;
   C('products').onSnapshot(s=>{const next={};s.forEach(d=>next[d.id]=d.data());const sig=signatureOf(next);if(sig!==productSignature){P=next;productSignature=sig;refreshProductIndex();soft()}},()=>{});
   if(me.role==='superadmin'){C('users').onSnapshot(s=>{const next={};s.forEach(d=>next[d.id]=d.data());if(signatureOf(next)!==signatureOf(U)){U=next;soft()}},()=>{});C('requests').onSnapshot(s=>{const next={};s.forEach(d=>next[d.id]=d.data());if(signatureOf(next)!==signatureOf(Q)){Q=next;soft()}},()=>{})}
-  net();go('dash');checkOutbox();
+  net();startBell();go('dash');checkOutbox();
 }
 const net=()=>{const e=$('#net'),o=navigator.onLine;e.textContent=(o?'● Online':'● Offline: saved on this device, will sync when connected')+(PEND?` · ${PEND} pending sync`:'');e.style.color=o?'var(--g)':'var(--r)'};
 addEventListener('online',()=>{net();if(me)checkOutbox()});addEventListener('offline',net);
@@ -36,15 +36,15 @@ setNav(localStorage.nav==='mini');
 
 /* ---------- router + page-level queries (limits reads on Spark) ---------- */
 const wk=()=>{const m=new Date(today()+'T00:00:00Z');m.setUTCDate(m.getUTCDate()-(m.getUTCDay()+6)%7);return[...Array(7)].map((_,i)=>new Date(m.getTime()+i*864e5).toISOString().slice(0,10))};
-const LQ={analytics:()=>{anlLoad();return null},dash:()=>{if(!canSeeSales())return null;const w=wk();return C('sales').where('date','>=',w[0]).where('date','<=',w[6])},daily:()=>C('sales').where('date','==',today()),sales:()=>C('sales').orderBy('date','desc').limit(200),recv:()=>C('sales').where('open','==',true),borrow:openBorrows,ledger:()=>C('movements').orderBy('at','desc').limit(200),prices:()=>C('priceHistory').orderBy('at','desc').limit(200),customers:()=>C('customers').orderBy('name').limit(500),suppliers:openSuppliers,restocks:()=>C('restocks').orderBy('date','desc').limit(200),audit:()=>C('auditLogs').orderBy('at','desc').limit(200),conflicts:()=>!can('audit')?C('syncConflicts').where('by','==',me.uid):C('syncConflicts').orderBy('at','desc').limit(100)};
-const pages={dash,daily:dailySales,prod,sales,users,recv,borrow,count,reports,ledger,prices,conflicts,audit,customers,restocks,suppliers,analytics};
+const LQ={analytics:()=>{if(can('expenses'))watchCash();anlLoad();return null},expenses:openExpenses,employees:openEmployees,dash:()=>{if(!canSeeSales())return null;const w=wk();return C('sales').where('date','>=',w[0]).where('date','<=',w[6])},daily:()=>{if(can('expenses'))watchCash();return C('sales').where('date','==',today())},sales:()=>C('sales').orderBy('date','desc').limit(200),recv:()=>C('sales').where('open','==',true),borrow:openBorrows,ledger:()=>C('movements').orderBy('at','desc').limit(200),prices:()=>C('priceHistory').orderBy('at','desc').limit(200),customers:()=>C('customers').orderBy('name').limit(500),suppliers:openSuppliers,restocks:()=>C('restocks').orderBy('date','desc').limit(200),audit:()=>C('auditLogs').orderBy('at','desc').limit(200),conflicts:()=>!can('audit')?C('syncConflicts').where('by','==',me.uid):C('syncConflicts').orderBy('at','desc').limit(100)};
+const pages={dash,daily:dailySales,prod,sales,users,recv,borrow,count,reports,ledger,prices,conflicts,audit,customers,restocks,suppliers,analytics,expenses:expensesPage,employees:employeesPage};
 function go(p){
   if(!canPage(p))p='dash';
   cur=p;if(p==='prod')productPage=0;lastPageHtml='';if(unsub){unsub();unsub=null}D=[];PEND=0;
   const query=LQ[p]?.();if(query)unsub=query.onSnapshot(s=>{const next=s.docs.map(d=>({id:d.id,...d.data(),_p:d.metadata.hasPendingWrites})).filter(x=>!x.deleted);const changed=signatureOf(next)!==signatureOf(D);D=next;PEND=D.filter(x=>x._p).length;net();if(changed)soft()},()=>{});
   document.querySelectorAll('nav a').forEach(a=>{const on=a.dataset.p===p;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});render();
 }
-function render(){ const html=pages[cur](); if(html!==lastPageHtml){const q=lastPageHtml&&$('#q')?.value;$('#main').innerHTML=html;lastPageHtml=html;if(q&&$('#q')){$('#q').value=q;filt()}} if(cur==='prod')updateProductList(); }
+function render(){ const html=pages[cur](); if(html!==lastPageHtml){const q=lastPageHtml&&$('#q')?.value;$('#main').innerHTML=html;lastPageHtml=html;if(q&&$('#q')){$('#q').value=q;filt()}} if(cur==='prod')updateProductList();if(cur==='employees')payRecalc(); }
 const ids=()=>sortedProductIds;
 const status=id=>{const s=stk(id);return s<0?['no','Negative']:s===0?['no','Out of stock']:ours(id)<=(P[id].restock||0)?['lo',P[id].owe?ours(id)>0?`Low, only ${ours(id)} ours`:'Low, none are ours':'Low stock']:['ok','In stock']};
 function filt(){

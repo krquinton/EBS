@@ -1,6 +1,6 @@
 // Keeps the app files on the phone so it opens fast and without internet. Data and sign-in never pass through here.
 // VERSION must change with the files: node tests/mobile.test.mjs prints the value to use.
-const VERSION='d95889adc93d';
+const VERSION='389cbb65c638';
 const FILES=['./','index.html','style.css','logic.js','app.js','manifest.webmanifest','icon-192.png','../js/core.js','../js/outbox.js','../js/post.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js','https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'];
 const APP='ebs-m-'+VERSION,FONTS='ebs-m-fonts',urls=new Set(FILES.map(f=>new URL(f,location).href));
 addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'}))))));
