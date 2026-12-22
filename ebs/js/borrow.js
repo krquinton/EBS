@@ -1,9 +1,6 @@
 /* ---------- borrow: items exchanged with partner stores ---------- */
 // borrows/{id}: dir 'in' = we borrowed, 'out' = we lent. products.owe and products.lent hold the open quantities, so other pages need no extra reads.
 let SIDE='in',PARTNERS=null,SETTLE=null,OLD_LENDS=[];
-const IN_OUT={in:{title:'We borrowed',left:'We owe',field:'owe',item:'Returned the item',pay:'Paid money'},out:{title:'We lent',left:'They owe',field:'lent',item:'They returned it',pay:'They paid money'}};
-const settled=(b,pid)=>((b.ret||{})[pid]||0)+((b.paid||{})[pid]||0);
-const leftOf=(b,l)=>l.qty-settled(b,l.pid);
 // Lends made before this page existed are sales with mode Borrow; they stay listed until returned.
 function openBorrows(){
   PARTNERS=null;
@@ -35,10 +32,8 @@ async function saveBorrow(dir){
   if(new Set(lines.map(l=>l.pid)).size!==lines.length)return uiAlert('The same item is listed twice. Combine the quantities into one line.');
   if(due&&due<date)return uiAlert('The return date is before the borrow date.');
   const short=dir==='out'&&lines.find(l=>l.qty>stk(l.pid));if(short)return uiAlert(`Only ${stk(short.pid)} of ${short.name} in stock.`);
-  const r=transactionRef('borrows'),bt=fs.batch(),n=dir==='in'?1:-1;
-  bt.set(r,{dir,partner:who.name,partnerId:who.id,date,due,notes:g('bw_notes'),lines,ret:{},paid:{},open:true,by:me.uid,byName:me.name,at:TS});
-  lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:n*l.qty,type:dir==='in'?'BORROW_IN':'LEND_OUT',ref:r.id,date,by:me.uid,byName:me.name,cost:l.cost,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(n*l.qty),[IN_OUT[dir].field]:inc(l.qty)})});
-  if(await send(bt,'Saved. Stock updated.',{col:'borrows',id:r.id,label:`${IN_OUT[dir].title} · ${who.name}`})){SIDE=dir;closeM()}
+  const {bt,meta}=buildBorrow({dir,partner:who.name,partnerId:who.id,date,due,notes:g('bw_notes'),lines});
+  if(await send(bt,'Saved. Stock updated.',meta)){SIDE=dir;closeM()}
 }
 
 /* ---------- settle: return the item or pay for it ---------- */
@@ -62,19 +57,7 @@ function drawSettle(){
 }
 async function saveSettle(){
   const {b,l,pid,kind,q,price,error}=settlePlan();if(error)return uiAlert(error);
-  const bt=fs.batch(),date=$('#st_date').value||today(),mode=$('#st_mode').value,who={by:me.uid,byName:me.name,at:TS},field=IN_OUT[b.dir].field,up={[field]:inc(-q)};
-  const log={borrow:b.id,dir:b.dir,partner:b.partner,pid,qty:q,kind,price,amount:price*q,method:kind==='pay'?mode:'',date,...who};
-  if(kind==='item'){
-    const n=b.dir==='in'?-q:q;up.stock=inc(n);bt.set(nid('movements'),{pid,qty:n,type:b.dir==='in'?'BORROW_IN_RETURN':'LEND_RETURN',ref:b.id,date,cost:l.cost,...who});
-  }else if(b.dir==='in'){ // now ours: only units still in stock take the price paid
-    const have=Math.max(0,stk(pid)),k=Math.min(q,have),old=P[pid].cost||0,cost=k?Math.round(((have-k)*old+k*price)/have):old;
-    if(cost!==old){up.cost=cost;bt.set(nid('priceHistory'),{pid,type:'COST',old,new:cost,src:'Borrow paid',ref:b.id,...who})}
-  }else{ // the item already left the shelf, so the sale moves no stock
-    const r=transactionRef('sales');log.sale=r.id;
-    bt.set(r,{date,customer:b.partner,customerId:b.partnerId,account:'',accountId:'',mode,dr:'',po:'',si:'',notes:'Paid for lent item',lines:[{pid,name:l.name,qty:q,price,cost:l.cost}],total:price*q,negReason:'',paid:0,open:false,borrowOpen:false,ret:{},borrow:b.id,...who});
-  }
-  bt.set(nid('borrowReturns'),log);bt.update(fs.doc('products/'+pid),up);
-  bt.update(fs.doc('borrows/'+b.id),{[(kind==='item'?'ret.':'paid.')+pid]:inc(q),open:b.lines.reduce((n,x)=>n+leftOf(b,x),0)>q});
+  const {bt}=buildSettle({b,l,kind,q,price,date:$('#st_date').value||today(),mode:$('#st_mode').value});
   if(await send(bt,'Settled.'))closeM();
 }
 // Reversing the sale of a lent item: they owe the item again, and stock does not move.

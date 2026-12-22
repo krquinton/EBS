@@ -1,0 +1,782 @@
+{
+ "chargeOverStock": {
+  "writes": [
+   [
+    "set",
+    "sales/tx",
+    {
+     "date": "2026-12-20",
+     "customer": "Santos",
+     "customerId": "c1",
+     "account": "SR-01",
+     "accountId": "a1",
+     "mode": "Charge",
+     "dr": "10",
+     "po": "P1",
+     "si": "S1",
+     "notes": "n",
+     "lines": [
+      {
+       "pid": "a",
+       "name": "Nail",
+       "qty": 2,
+       "price": 8500,
+       "cost": 6000
+      },
+      {
+       "pid": "b",
+       "name": "Bar",
+       "qty": 5,
+       "price": 18000,
+       "cost": 15000
+      }
+     ],
+     "total": 107000,
+     "negReason": "Recount",
+     "paid": 0,
+     "open": true,
+     "borrowOpen": false,
+     "ret": {},
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "a",
+     "qty": -2,
+     "type": "SALE",
+     "ref": "tx",
+     "date": "2026-12-20",
+     "by": "u",
+     "byName": "U",
+     "cost": 6000,
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "stock": {
+      "inc": -2
+     }
+    }
+   ],
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "b",
+     "qty": -5,
+     "type": "SALE",
+     "ref": "tx",
+     "date": "2026-12-20",
+     "by": "u",
+     "byName": "U",
+     "cost": 15000,
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/b",
+    {
+     "stock": {
+      "inc": -5
+     }
+    }
+   ]
+  ],
+  "metas": [
+   {
+    "col": "sales",
+    "id": "tx",
+    "label": "Sale DR 10 · Santos · ₱1070",
+    "payload": "{\"date\":\"2026-12-20\",\"customer\":\"Santos\",\"account\":\"SR-01\",\"mode\":\"Charge\",\"dr\":\"10\",\"po\":\"P1\",\"si\":\"S1\",\"notes\":\"n\",\"lines\":[{\"pid\":\"a\",\"qty\":2,\"price\":8500},{\"pid\":\"b\",\"qty\":5,\"price\":18000}]}"
+   }
+  ]
+ },
+ "lost": {
+  "writes": [
+   [
+    "set",
+    "sales/tx",
+    {
+     "date": "2026-12-20",
+     "customer": "Santos",
+     "customerId": "c1",
+     "account": "SR-01",
+     "accountId": "",
+     "mode": "Lost",
+     "dr": "10",
+     "po": "P1",
+     "si": "S1",
+     "notes": "n",
+     "lines": [
+      {
+       "pid": "a",
+       "name": "Nail",
+       "qty": 2,
+       "price": 8500,
+       "cost": 6000
+      }
+     ],
+     "total": 17000,
+     "negReason": "",
+     "paid": 0,
+     "open": false,
+     "borrowOpen": false,
+     "ret": {},
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "a",
+     "qty": -2,
+     "type": "LOSS",
+     "ref": "tx",
+     "date": "2026-12-20",
+     "by": "u",
+     "byName": "U",
+     "cost": 6000,
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "stock": {
+      "inc": -2
+     }
+    }
+   ]
+  ],
+  "metas": [
+   {
+    "col": "sales",
+    "id": "tx",
+    "label": "Sale DR 10 · Santos · ₱170",
+    "payload": "{\"date\":\"2026-12-20\",\"customer\":\"Santos\",\"account\":\"SR-01\",\"mode\":\"Lost\",\"dr\":\"10\",\"po\":\"P1\",\"si\":\"S1\",\"notes\":\"n\",\"lines\":[{\"pid\":\"a\",\"qty\":2,\"price\":8500}]}"
+   }
+  ]
+ },
+ "restock": {
+  "writes": [
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "a",
+     "qty": 10,
+     "type": "RESTOCK",
+     "ref": "tx",
+     "date": "2026-12-22",
+     "by": "u",
+     "byName": "U",
+     "cost": 7609,
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "cost": 6804,
+     "base": 7000,
+     "stock": {
+      "inc": 10
+     },
+     "price": 9000,
+     "priceWas": 8500,
+     "priceAt": "2026-12-22"
+    }
+   ],
+   [
+    "set",
+    "priceHistory/auto",
+    {
+     "pid": "a",
+     "type": "COST",
+     "old": 6000,
+     "new": 6804,
+     "by": "u",
+     "byName": "U",
+     "src": "Restock",
+     "ref": "tx",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "priceHistory/auto",
+    {
+     "pid": "a",
+     "type": "BASE",
+     "old": 6500,
+     "new": 7000,
+     "by": "u",
+     "byName": "U",
+     "src": "Restock",
+     "ref": "tx",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "priceHistory/auto",
+    {
+     "pid": "a",
+     "type": "SELLING",
+     "old": 8500,
+     "new": 9000,
+     "by": "u",
+     "byName": "U",
+     "src": "Restock",
+     "ref": "tx",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "b",
+     "qty": 3,
+     "type": "RESTOCK",
+     "ref": "tx",
+     "date": "2026-12-22",
+     "by": "u",
+     "byName": "U",
+     "cost": 16304,
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/b",
+    {
+     "cost": 15783,
+     "base": 15000,
+     "stock": {
+      "inc": 3
+     }
+    }
+   ],
+   [
+    "set",
+    "priceHistory/auto",
+    {
+     "pid": "b",
+     "type": "COST",
+     "old": 15000,
+     "new": 15783,
+     "by": "u",
+     "byName": "U",
+     "src": "Restock",
+     "ref": "tx",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "restocks/tx",
+    {
+     "date": "2026-12-22",
+     "supplier": "Sup",
+     "ref": "I1",
+     "notes": "n",
+     "lines": [
+      {
+       "pid": "a",
+       "name": "Nail",
+       "qty": 10,
+       "cost": 7000,
+       "np": 9000,
+       "alloc": 6088,
+       "oldCost": 6000,
+       "oldPrice": 8500,
+       "oldBase": 6500,
+       "landedUnit": 7609
+      },
+      {
+       "pid": "b",
+       "name": "Bar",
+       "qty": 3,
+       "cost": 15000,
+       "np": null,
+       "alloc": 3913,
+       "oldCost": 15000,
+       "oldPrice": 18000,
+       "oldBase": 15000,
+       "landedUnit": 16304
+      }
+     ],
+     "subtotal": 115000,
+     "other": 1,
+     "delivery": 10000,
+     "total": 125001,
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ]
+  ],
+  "metas": [
+   {
+    "col": "restocks",
+    "id": "tx",
+    "label": "Restock Sup · ₱1250.01"
+   }
+  ]
+ },
+ "price": {
+  "writes": [
+   [
+    "update",
+    "products/a",
+    {
+     "price": 9000,
+     "priceWas": 8500,
+     "priceAt": "2026-12-22"
+    }
+   ],
+   [
+    "set",
+    "priceHistory/auto",
+    {
+     "pid": "a",
+     "type": "SELLING",
+     "old": 8500,
+     "new": 9000,
+     "src": "Manual",
+     "reason": "Supplier",
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "aud",
+    "PRICE_CHANGE",
+    "products",
+    "a",
+    {
+     "price": 8500
+    },
+    {
+     "price": 9000
+    },
+    "Supplier"
+   ]
+  ],
+  "metas": [
+   null
+  ]
+ },
+ "borrowIn": {
+  "writes": [
+   [
+    "set",
+    "borrows/tx",
+    {
+     "dir": "in",
+     "partner": "Store",
+     "partnerId": "c",
+     "date": "2026-12-22",
+     "due": "2026-12-30",
+     "notes": "n",
+     "lines": [
+      {
+       "pid": "a",
+       "name": "Nail",
+       "qty": 4,
+       "cost": 6000
+      }
+     ],
+     "ret": {},
+     "paid": {},
+     "open": true,
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "a",
+     "qty": 4,
+     "type": "BORROW_IN",
+     "ref": "tx",
+     "date": "2026-12-22",
+     "by": "u",
+     "byName": "U",
+     "cost": 6000,
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "stock": {
+      "inc": 4
+     },
+     "owe": {
+      "inc": 4
+     }
+    }
+   ]
+  ],
+  "metas": [
+   {
+    "col": "borrows",
+    "id": "tx",
+    "label": "We borrowed · Store"
+   }
+  ]
+ },
+ "borrowOut": {
+  "writes": [
+   [
+    "set",
+    "borrows/tx",
+    {
+     "dir": "out",
+     "partner": "Store",
+     "partnerId": "c",
+     "date": "2026-12-22",
+     "due": "2026-12-30",
+     "notes": "n",
+     "lines": [
+      {
+       "pid": "a",
+       "name": "Nail",
+       "qty": 4,
+       "cost": 6000
+      }
+     ],
+     "ret": {},
+     "paid": {},
+     "open": true,
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "a",
+     "qty": -4,
+     "type": "LEND_OUT",
+     "ref": "tx",
+     "date": "2026-12-22",
+     "by": "u",
+     "byName": "U",
+     "cost": 6000,
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "stock": {
+      "inc": -4
+     },
+     "lent": {
+      "inc": 4
+     }
+    }
+   ]
+  ],
+  "metas": [
+   {
+    "col": "borrows",
+    "id": "tx",
+    "label": "We lent · Store"
+   }
+  ]
+ },
+ "returnIn": {
+  "writes": [
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "a",
+     "qty": -3,
+     "type": "BORROW_IN_RETURN",
+     "ref": "bw",
+     "date": "2026-12-21",
+     "cost": 6000,
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "borrowReturns/auto",
+    {
+     "borrow": "bw",
+     "dir": "in",
+     "partner": "Store",
+     "pid": "a",
+     "qty": 3,
+     "kind": "item",
+     "price": 0,
+     "amount": 0,
+     "method": "",
+     "date": "2026-12-21",
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "owe": {
+      "inc": -3
+     },
+     "stock": {
+      "inc": -3
+     }
+    }
+   ],
+   [
+    "update",
+    "borrows/bw",
+    {
+     "ret.a": {
+      "inc": 3
+     },
+     "open": true
+    }
+   ]
+  ],
+  "metas": [
+   null
+  ]
+ },
+ "returnOut": {
+  "writes": [
+   [
+    "set",
+    "movements/auto",
+    {
+     "pid": "a",
+     "qty": 3,
+     "type": "LEND_RETURN",
+     "ref": "bw",
+     "date": "2026-12-21",
+     "cost": 6000,
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "borrowReturns/auto",
+    {
+     "borrow": "bw",
+     "dir": "out",
+     "partner": "Store",
+     "pid": "a",
+     "qty": 3,
+     "kind": "item",
+     "price": 0,
+     "amount": 0,
+     "method": "",
+     "date": "2026-12-21",
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "lent": {
+      "inc": -3
+     },
+     "stock": {
+      "inc": 3
+     }
+    }
+   ],
+   [
+    "update",
+    "borrows/bw",
+    {
+     "ret.a": {
+      "inc": 3
+     },
+     "open": true
+    }
+   ]
+  ],
+  "metas": [
+   null
+  ]
+ },
+ "payIn": {
+  "writes": [
+   [
+    "set",
+    "priceHistory/auto",
+    {
+     "pid": "a",
+     "type": "COST",
+     "old": 6000,
+     "new": 6900,
+     "src": "Borrow paid",
+     "ref": "bw",
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "borrowReturns/auto",
+    {
+     "borrow": "bw",
+     "dir": "in",
+     "partner": "Store",
+     "pid": "a",
+     "qty": 3,
+     "kind": "pay",
+     "price": 9000,
+     "amount": 27000,
+     "method": "Cash",
+     "date": "2026-12-21",
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "owe": {
+      "inc": -3
+     },
+     "cost": 6900
+    }
+   ],
+   [
+    "update",
+    "borrows/bw",
+    {
+     "paid.a": {
+      "inc": 3
+     },
+     "open": true
+    }
+   ]
+  ],
+  "metas": [
+   null
+  ]
+ },
+ "payOut": {
+  "writes": [
+   [
+    "set",
+    "sales/tx",
+    {
+     "date": "2026-12-21",
+     "customer": "Store",
+     "customerId": "c",
+     "account": "",
+     "accountId": "",
+     "mode": "Cash",
+     "dr": "",
+     "po": "",
+     "si": "",
+     "notes": "Paid for lent item",
+     "lines": [
+      {
+       "pid": "a",
+       "name": "Nail",
+       "qty": 3,
+       "price": 9000,
+       "cost": 6000
+      }
+     ],
+     "total": 27000,
+     "negReason": "",
+     "paid": 0,
+     "open": false,
+     "borrowOpen": false,
+     "ret": {},
+     "borrow": "bw",
+     "by": "u",
+     "byName": "U",
+     "at": "TS"
+    }
+   ],
+   [
+    "set",
+    "borrowReturns/auto",
+    {
+     "borrow": "bw",
+     "dir": "out",
+     "partner": "Store",
+     "pid": "a",
+     "qty": 3,
+     "kind": "pay",
+     "price": 9000,
+     "amount": 27000,
+     "method": "Cash",
+     "date": "2026-12-21",
+     "by": "u",
+     "byName": "U",
+     "at": "TS",
+     "sale": "tx"
+    }
+   ],
+   [
+    "update",
+    "products/a",
+    {
+     "lent": {
+      "inc": -3
+     }
+    }
+   ],
+   [
+    "update",
+    "borrows/bw",
+    {
+     "paid.a": {
+      "inc": 3
+     },
+     "open": true
+    }
+   ]
+  ],
+  "metas": [
+   null
+  ]
+ }
+}

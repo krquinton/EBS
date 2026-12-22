@@ -55,20 +55,5 @@ function filt(){
 function changeProductPage(delta){productPage=Math.max(0,productPage+delta);updateProductList()}
 function productRow(i){const p=P[i],s=status(i);return `<tr><td>${esc(p.name)}${priceUpdated(p)?' <span class="tag ok">Price updated</span>':''}<td>${esc(p.sku)}<td>${esc(p.unit)}<td class="r">${stk(i)}${p.owe?` <span class="tag lo">Owe ${p.owe}</span>`:''}${p.lent?` <span class="tag">Lent ${p.lent}</span>`:''}<td class="r">${p.restock||0}<td class="r">${peso(basePrice(p))}${basePrice(p)!==(p.cost||0)?`<small class="sub">Avg ${peso(p.cost||0)}</small>`:''}<td class="r">${peso(p.price||0)}${priceUpdated(p)?`<small class="sub">Was ${peso(p.priceWas||0)}</small>`:''}<td><span class="tag ${s[0]}">${s[1]}</span><td>${can('price')?`<button onclick="editPrice('${i}')">Price</button> `:''}${can('cost')?`<button onclick="editCost('${i}')">Avg cost</button> `:''}<button onclick="phist('${i}')">Price History</button> <button onclick="stockHist('${i}')">Stock History</button> ${can('products')?`<button onclick="editProduct('${i}')">Edit</button> `:''}${can('reverse')?`<button onclick="deleteProduct('${i}')">Delete</button>`:''}</tr>`}
 function updateProductList(){const body=$('#tb');if(!body)return;const q=($('#q')?.value||'').trim().toLowerCase();const all=ids().filter(i=>P[i]&&P[i].active!==false&&(!q||[P[i].name,P[i].sku,P[i].unit].some(v=>String(v||'').toLowerCase().includes(q))));const pages=Math.max(1,Math.ceil(all.length/PRODUCT_PAGE_SIZE));productPage=Math.min(productPage,pages-1);const start=productPage*PRODUCT_PAGE_SIZE;body.innerHTML=all.slice(start,start+PRODUCT_PAGE_SIZE).map(productRow).join('')||'<tr><td colspan="9">No matching products.</td></tr>';const info=$('#productPageInfo');if(info)info.textContent=`Showing ${all.length?start+1:0}–${Math.min(start+PRODUCT_PAGE_SIZE,all.length)} of ${all.length.toLocaleString()} products`;const prev=$('#productPrev'),next=$('#productNext');if(prev)prev.disabled=productPage===0;if(next)next.disabled=productPage>=pages-1;}
-const aud=(bt,action,entity,eid,before,after,reason)=>bt.set(nid('auditLogs'),{action,entity,eid,before:before||null,after:after||null,reason:reason||'',by:me.uid,byName:me.name,role:me.role,at:TS});
 const fmt=t=>t?.toDate?t.toDate().toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}):'pending';
-const reportConflict=(m,e)=>fs.doc('syncConflicts/'+m.id).set({kind:m.col,label:m.label,payload:m.payload||'',error:e?(e.code==='permission-denied'?'Duplicate DR number or insufficient permission':e.message):'The server rejected this during sync',status:'OPEN',by:me.uid,byName:me.name,at:TS}).catch(()=>{});
-async function checkOutbox(){ // offline writes the server rejected after a restart would otherwise vanish silently
-  const mine=()=>JSON.parse(localStorage.ob||'[]').filter(x=>x.uid===me.uid);if(!mine().length||!navigator.onLine)return;
-  try{await fs.waitForPendingWrites();for(const m of mine()){const d=await fs.doc(m.col+'/'+m.id).get({source:'server'});if(!d.exists)reportConflict(m,null)}
-    localStorage.ob=JSON.stringify(JSON.parse(localStorage.ob||'[]').filter(x=>x.uid!==me.uid))}catch(e){}
-}
-async function send(bt,ok,meta){ // offline-safe commit: never claims "synced" before server confirms
-  if(meta){const o=JSON.parse(localStorage.ob||'[]');o.push({...meta,uid:me.uid,at:Date.now()});localStorage.ob=JSON.stringify(o)}
-  const done=()=>{if(meta)localStorage.ob=JSON.stringify(JSON.parse(localStorage.ob||'[]').filter(x=>x.id!==meta.id))};
-  const p=bt.commit(),bad=e=>{done();if(meta)reportConflict(meta,e);uiAlert('Rejected by the server: '+(e.code==='permission-denied'?'This account does not have permission to write to one of these collections. This does not necessarily mean the DR number is duplicated. Check Sync Conflicts and Firestore Security Rules.':e.message))};
-  p.then(done,()=>{});
-  if(!navigator.onLine){p.catch(bad);toast('Saved offline; will sync when online.');return true}
-  try{await p;toast(ok);return true}catch(e){bad(e);return false}
-}
 

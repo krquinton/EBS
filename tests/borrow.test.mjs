@@ -1,7 +1,7 @@
 // Run from the repo root: node tests/borrow.test.mjs
 import assert from 'assert';
 import { readFileSync } from 'fs';
-const src = readFileSync(new URL('../ebs/js/borrow.js', import.meta.url), 'utf8'), core = readFileSync(new URL('../ebs/js/core.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../ebs/js/post.js', import.meta.url), 'utf8') + ';' + readFileSync(new URL('../ebs/js/borrow.js', import.meta.url), 'utf8'), core = readFileSync(new URL('../ebs/js/core.js', import.meta.url), 'utf8');
 
 // Runs a real save function with a fake Firestore batch and applies nothing: the checks look at what would be written.
 async function run(call, { field = {}, D = [], R = [], stock = 10, cost = 100 } = {}) {

@@ -80,11 +80,9 @@ async function postSale(){
   const total=lines.reduce((a,l)=>a+l.qty*l.price,0);
   if(!await uiConfirm(`Post this ${mode} transaction for ${peso(total)}?`))return;
   const customerId=selectedCustomer?.id||await customerIdByName(g('s_cust'));
-  const r=transactionRef('sales'),type=mode==='Lost'?'LOSS':'SALE',bt=fs.batch(); // UUID transaction ID; external document numbers are optional
-  bt.set(r,{date,customer:g('s_cust'),customerId,account:g('s_acc'),accountId:selectedAccountId||'',mode,dr,po:g('s_po'),si:g('s_si'),notes:g('s_notes'),lines,total,negReason,paid:0,open:mode==='Charge',borrowOpen:false,ret:{},by:me.uid,byName:me.name,at:TS});
-  lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:-l.qty,type,ref:r.id,date,by:me.uid,byName:me.name,cost:l.cost,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(-l.qty)})});
+  const {bt,meta}=buildSale({date,customer:g('s_cust'),customerId,account:g('s_acc'),accountId:selectedAccountId||'',mode,dr,po:g('s_po'),si:g('s_si'),notes:g('s_notes'),negReason,lines});
   $('#pb').disabled=true;
-  if(await send(bt,'Sale posted successfully.',{col:'sales',id:r.id,label:`Sale DR ${dr||'-'} · ${g('s_cust')} · ${peso(total)}`,payload:JSON.stringify({date,customer:g('s_cust'),account:g('s_acc'),mode,dr,po:g('s_po'),si:g('s_si'),notes:g('s_notes'),lines:lines.map(l=>({pid:l.pid,qty:l.qty,price:l.price}))})}))closeM();else $('#pb').disabled=false;
+  if(await send(bt,'Sale posted successfully.',meta))closeM();else $('#pb').disabled=false;
 }
 
 /* ---------- daily sales ---------- */
