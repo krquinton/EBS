@@ -28,14 +28,14 @@ service cloud.firestore {
     }
     match /products/{id} {
       // Paying a partner store for borrowed items sets their cost: only the cost, and only while what we owe goes down.
-      function paysBorrowed() { return can('sales') && changed().hasOnly(['owe','cost']) && request.resource.data.owe >= 0 && request.resource.data.owe < resource.data.get('owe', 0); }
+      function paysBorrowed() { return can('sales') && changed().hasOnly(['owe','cost','oweAt']) && request.resource.data.owe >= 0 && request.resource.data.owe < resource.data.get('owe', 0); }
       allow read: if act();
       allow create: if can('products') && request.resource.data.keys().hasAll(['name','price','cost','stock']);
       // Each group of fields needs its own permission. Restock moves the average cost, so it may write cost.
-      allow update: if changed().hasOnly(['stock','owe','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','active','deletedAt','deletedBy','deleteReason'])
+      allow update: if changed().hasOnly(['stock','owe','oweAt','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','active','deletedAt','deletedBy','deleteReason'])
         && (!changed().hasAny(['stock']) || can('sales') || can('restock') || can('count') || can('saleAdmin') || can('reverse'))
         && (!changed().hasAny(['cost','base']) || can('cost') || can('restock') || can('reverse') || paysBorrowed())
-        && (!changed().hasAny(['owe','lent']) || can('sales') || can('saleAdmin'))
+        && (!changed().hasAny(['owe','oweAt','lent']) || can('sales') || can('saleAdmin'))
         && (!changed().hasAny(['price','priceWas','priceAt']) || can('price') || can('reverse'))
         && (!changed().hasAny(['name','sku','unit','restock']) || can('products'))
         && (!changed().hasAny(['active','deletedAt','deletedBy','deleteReason']) || can('reverse'));
@@ -114,11 +114,11 @@ service cloud.firestore {
       allow create: if mine() && (can('price') || can('cost') || can('restock') || can('products') || can('reverse')
         || (can('sales') && request.resource.data.type == 'COST' && request.resource.data.src == 'Borrow paid'));
     }
-    // Items exchanged with partner stores. Only the settled quantities change after saving.
+    // Items exchanged with partner stores. Only the settled quantities and the lender's prices change after saving.
     match /borrows/{id} {
       allow read: if readSales();
       allow create: if can('sales') && mine() && request.resource.data.dir in ['in','out'] && request.resource.data.lines is list && request.resource.data.lines.size() > 0;
-      allow update: if (can('sales') || can('saleAdmin')) && changed().hasOnly(['ret','paid','open']);
+      allow update: if (can('sales') || can('saleAdmin')) && changed().hasOnly(['ret','paid','open','prices']);
     }
     match /payments/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number && request.resource.data.amount > 0; }
     match /returns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.amount is number; }

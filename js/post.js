@@ -37,13 +37,26 @@ function buildPrice(pid,price,reason){
 const IN_OUT={in:{title:'We borrowed',left:'We owe',field:'owe',item:'Returned the item',pay:'Paid money'},out:{title:'We lent',left:'They owe',field:'lent',item:'They returned it',pay:'They paid money'}};
 const settled=(b,pid)=>((b.ret||{})[pid]||0)+((b.paid||{})[pid]||0);
 const leftOf=(b,l)=>l.qty-settled(b,l.pid);
-function buildBorrow({dir,partner,partnerId,date,due,notes,lines}){
+// What the lender charges each if we pay instead of returning the item. 0 = not known yet.
+const lentAt=(b,pid)=>(b.prices||{})[pid]||0;
+// products.oweAt holds the latest one for the sale forms; it counts only while something is still owed.
+const owedAt=pid=>(P[pid]?.owe||0)>0?P[pid].oweAt||0:null;
+const owedTotal=rows=>({pay:rows.reduce((n,{b,l})=>n+lentAt(b,l.pid)*leftOf(b,l),0),none:rows.filter(({b,l})=>!lentAt(b,l.pid)).length});
+function buildBorrow({dir,partner,partnerId,date,due,notes,lines:input}){ // a line may carry price, the lender's price each
+  const lines=input.map(({price,...l})=>l),known=dir==='in'?input.filter(l=>l.price>0):[],prices=known.length?{prices:Object.fromEntries(known.map(l=>[l.pid,l.price]))}:{};
   const r=transactionRef('borrows'),bt=fs.batch(),n=dir==='in'?1:-1;
-  bt.set(r,{dir,partner,partnerId,date,due,notes,lines,ret:{},paid:{},open:true,...stamp()});
-  lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:n*l.qty,type:dir==='in'?'BORROW_IN':'LEND_OUT',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{stock:inc(n*l.qty),[IN_OUT[dir].field]:inc(l.qty)})});
+  bt.set(r,{dir,partner,partnerId,date,due,notes,lines,...prices,ret:{},paid:{},open:true,...stamp()});
+  const at=l=>dir!=='in'?{}:l.price>0?{oweAt:l.price}:!((P[l.pid].owe||0)>0)&&P[l.pid].oweAt?{oweAt:0}:{};
+  input.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:n*l.qty,type:dir==='in'?'BORROW_IN':'LEND_OUT',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{stock:inc(n*l.qty),[IN_OUT[dir].field]:inc(l.qty),...at(l)})});
   return{bt,id:r.id,meta:{col:'borrows',id:r.id,label:`${IN_OUT[dir].title} · ${partner} · ${listed(lines)}`}};
 }
-function buildSettle({b,l,kind,q,price,date,mode}){
+function buildLenderPrice({b,l,price}){
+  const pid=l.pid,bt=fs.batch(),x=p=>({item:l.name,price:p});
+  bt.update(fs.doc('borrows/'+b.id),{['prices.'+pid]:price});bt.update(fs.doc('products/'+pid),{oweAt:price});
+  aud(bt,'LENDER_PRICE','borrows',b.id,x(lentAt(b,pid)),x(price),'');
+  return{bt,meta:{col:'borrows',id:b.id,label:`Lender's price ${l.name} · ${b.partner} · ${peso(price)}`}};
+}
+function buildSettle({b,l,kind,q,price,date,mode,list}){ // list: the open borrows, to find the price that still applies
   const pid=l.pid,bt=fs.batch(),field=IN_OUT[b.dir].field,up={[field]:inc(-q)},h=nid('borrowReturns');
   const log={borrow:b.id,dir:b.dir,partner:b.partner,pid,qty:q,kind,price,amount:price*q,method:kind==='pay'?mode:'',date,...stamp()};
   if(kind==='item'){
@@ -54,6 +67,10 @@ function buildSettle({b,l,kind,q,price,date,mode}){
   }else{ // the item already left the shelf, so the sale moves no stock
     const r=transactionRef('sales');log.sale=r.id;
     bt.set(r,{date,customer:b.partner,customerId:b.partnerId,account:'',accountId:'',mode,dr:'',po:'',si:'',notes:'Paid for lent item',lines:[{pid,name:l.name,qty:q,price,cost:l.cost}],total:price*q,negReason:'',paid:0,open:false,borrowOpen:false,ret:{},borrow:b.id,...stamp()});
+  }
+  if(b.dir==='in'&&q===leftOf(b,l)){ // this one is done, so sales show the newest borrow still open
+    const next=list.filter(x=>x.id!==b.id&&x.dir==='in'&&lentAt(x,pid)&&x.lines.some(y=>y.pid===pid&&leftOf(x,y)>0)).sort((x,y)=>x.date<y.date?1:-1)[0],now=next?lentAt(next,pid):0;
+    if(now!==(P[pid].oweAt||0))up.oweAt=now;
   }
   bt.set(h,log);bt.update(fs.doc('products/'+pid),up);
   bt.update(fs.doc('borrows/'+b.id),{[(kind==='item'?'ret.':'paid.')+pid]:inc(q),open:b.lines.reduce((n,x)=>n+leftOf(b,x),0)>q});
