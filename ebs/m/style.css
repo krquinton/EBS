@@ -89,3 +89,6 @@ mark{background:#ffe9a8;color:inherit}
 .warn.moved{background:var(--al);margin:10px 0 0}.moved .two{margin-top:8px}.moved .alt{padding:0 6px}.count{flex:none}.count b{font-size:20px}.sheet .err:empty{display:none}.sheet .err{margin:0 0 12px}
 .name{font-size:21px}.open{margin:-8px 0 14px}.gap{margin-bottom:14px}.step.many{width:max-content;margin-top:5px}.step.many input{width:80px;min-height:48px;margin:0;border-radius:0}
 .sum small{color:var(--m)}
+.owed{flex:none;padding:12px 16px;background:var(--kl);border-bottom:1px solid var(--b)}.owed small{display:block;font-size:14px;color:var(--m)}.owed b{font:800 24px/1.2 'Manrope',sans-serif;font-variant-numeric:tabular-nums}.owed .wait{color:var(--a)}
+.bw.has{flex-wrap:wrap}.lpr{display:flex;align-items:center;gap:12px;width:100%}.lpr span{flex:1}.lpr b{font-variant-numeric:tabular-nums}
+.f .money{margin-top:5px;color:var(--t);font-weight:500}.f .money input{min-height:0;margin:0}.warn.low{background:var(--rl)}

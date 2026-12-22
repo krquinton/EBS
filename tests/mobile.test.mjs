@@ -19,7 +19,8 @@ assert.deepEqual(checkDraft(sale, plenty), {});
 assert.ok(checkDraft({ ...sale, who: ' ' }, plenty).who); assert.ok(checkDraft({ ...sale, lines: [] }, plenty).lines);
 for (const line of [{ qty: '0', price: '5' }, { qty: '1.5', price: '5' }, { qty: '', price: '5' }, { qty: '1', price: 'abc' }, { qty: '1', price: '-5' }]) assert.ok(checkDraft({ ...sale, lines: [{ pid: 'p', ...line }] }, plenty).lines, JSON.stringify(line));
 for (const k of ['s', 'r']) { assert.ok(checkDraft({ ...sale, k, lines: [{ pid: 'p', qty: '1', price: ' ' }] }, plenty).lines, 'a blank price is not zero'); assert.deepEqual(checkDraft({ ...sale, k, lines: [{ pid: 'p', qty: '1', price: '0' }] }, plenty), {}) }
-assert.ok(checkDraft({ ...sale, mode: 'Lost', notes: ' ' }, plenty).notes); assert.deepEqual(checkDraft({ ...sale, mode: 'Lost', notes: 'nabasag' }, plenty), {});
+assert.ok(checkDraft({ ...sale, mode: 'Lost', notes: ' ' }, plenty).notes);
+for (const [lp, ok] of [['', 1], [undefined, 1], ['1,250', 1], ['0', 0], ['x', 0]]) assert.equal(!checkDraft({ ...sale, k: 'bi', lines: [{ pid: 'p', qty: '1', lp }] }, plenty).lines, !!ok, 'lender price ' + lp); assert.deepEqual(checkDraft({ ...sale, mode: 'Lost', notes: 'nabasag' }, plenty), {});
 assert.deepEqual(checkDraft(sale, () => 0), {}); // over stock is allowed for a sale, with a reason asked later
 const stockIn = { ...sale, k: 'r', del: '', other: '' };
 assert.ok(checkDraft({ ...stockIn, del: 'x' }, plenty).charges); assert.ok(checkDraft({ ...stockIn, lines: [{ pid: 'p', qty: '1', price: '5', np: 'x' }] }, plenty).lines);

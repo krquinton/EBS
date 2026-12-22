@@ -353,3 +353,4 @@ td.r .tag{white-space:nowrap}
  .anl .feed li{grid-template-columns:1fr;gap:2px}.anl .card{padding:16px}
  .anl .nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.anl .nums b{font-size:21px}
 }
+.lent:not(:empty){margin-top:6px;padding:7px 10px;border-radius:10px;background:#fff3d9;font-size:12.5px}.lent:has(.low){background:#fdecef}.lent .low{color:#b83345}

@@ -7,7 +7,7 @@ const tick=(n=30)=>new Promise(r=>setTimeout(r,n));
 function boot({perms={sales:true,customers:true,restock:true,price:true},serverGet,commit}={}){
   const els={},h={},log={batches:[],sets:[],toasts:[],says:[]};
   const el=s=>els[s]??={innerHTML:'',textContent:'',value:'',dataset:{},classList:{contains:()=>false,add(){},remove(){}},addEventListener(t,f){(h[s+t]??=[]).push(f)},focus(){},select(){},scrollIntoView(){},style:{}};
-  const always=new Set(['#app','#uiDialog','#toast','.sheet','#saveErr','#npErr','#rqErr','#np','#npWhy','#rq','#res']);
+  const always=new Set(['#app','#uiDialog','#toast','.sheet','#saveErr','#npErr','#rqErr','#np','#npWhy','#rq','#lp','#lpErr','#res']);
   const $=s=>always.has(s)?el(s):null;
   let hist=[{stack:[{v:'home'}]}],pos=0,pop;
   const history={get state(){return hist[pos]},pushState(s){hist=hist.slice(0,pos+1);hist.push(JSON.parse(JSON.stringify(s)));pos++},replaceState(s){hist[pos]=s},go(n){setTimeout(()=>{pos=Math.max(0,pos+n);pop({state:hist[pos]})},5)}};
@@ -59,5 +59,18 @@ const back=async t=>{t.api.A.back();await tick()};
 }
 { // the restock review shows the new selling price
   const t=app();restock(t);t.api.F.lines[0].np='990';assert.ok(t.api.V.review('r').includes('₱990.00'));
+}
+{ // borrowing: the lender's price is optional, saved, and shown while the item is being sold
+  const t=app();t.api.A.form('bi');Object.assign(t.api.F,{who:'Partner',whoId:'c',lines:[line('a',{lp:'1,070'}),line('b',{lp:''})]});t.api.A.review();
+  const sheet=t.api.V.review('bi');assert.ok(sheet.includes('₱1,070.00'));assert.ok(sheet.includes('Wala pang puhunan'));t.api.A.save();await tick();
+  const w=t.log.batches[0].find(x=>x[1].startsWith('borrows/'))[2];assert.deepEqual(w.prices,{a:107000});assert.equal(t.log.batches[0].find(x=>x[1]==='products/a')[2].oweAt,107000);
+  const card=(p,price)=>{const s=app();Object.assign(s.api.P.a,p);s.api.A.form('s');Object.assign(s.api.F,{who:'X',lines:[line('a',{price})]});return s.api.V.form('s')};
+  assert.ok(card({owe:3,oweAt:9000},'95').includes('Puhunan sa hiniraman: <b>₱90.00'));assert.ok(!card({owe:3,oweAt:9000},'95').includes('Lugi ng'));
+  assert.ok(card({owe:3,oweAt:9000},'85').includes('Lugi ng ₱5.00'));assert.ok(card({owe:3},'85').includes('Wala pang puhunan sa hiniraman'));assert.ok(!card({owe:0,oweAt:9000},'85').includes('hiniraman'));
+}
+{ // adding the price later
+  const t=app();t.api.A.bor();t.api.setBOR([{id:'bw',...loan()}]);assert.ok(t.api.V.bor().includes('Wala pang puhunan'));t.api.A.lp('bw',{dataset:{pid:'a'}});
+  t.env.$('#lp').value='0';t.api.A.saveLp();assert.equal(t.log.batches.length,0);t.env.$('#lp').value='70';t.api.A.saveLp();assert.deepEqual(t.log.batches[0][0],['update','borrows/bw',{'prices.a':7000}]);
+  t.api.setBOR([{id:'bw',...loan(),prices:{a:7000}}]);assert.ok(t.api.V.bor().includes('₱210.00'));
 }
 console.log('phone page checks passed');process.exit();

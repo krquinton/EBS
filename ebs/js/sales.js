@@ -12,20 +12,24 @@ function openAdd(title,fields,save,hint='',label=title){
 async function submitAdd(e,save){e.preventDefault();const b=$('#addSave');b.disabled=true;try{await save()}finally{b.disabled=false}}
 const clearM=async()=>{if(await uiConfirm('Clear the form?'))openM(K)};
 function drawRows(){
-  const s=K==='s',b=K==='in'||K==='out'; // in, out = the Borrow forms, which have no prices
+  const s=K==='s',b=K==='in'||K==='out'; // in, out = the Borrow forms; only in has a price, the lender's
   $('#rows').innerHTML=R.map((r,i)=>`<tr><td style="width:80px"><input type="number" min="1" step="1" value="${r.qty}" oninput="setR(${i},'qty',this.value)">
-  <td><div class="item-search"><input type="text" autocomplete="off" placeholder="Type item name…" value="${esc(r.pid?(P[r.pid]?.name||''):(r.search||''))}" oninput="searchItem(${i},this.value)" aria-label="Search item"><div class="item-suggestions" id="suggest${i}" hidden></div></div>
-  ${b?`<td class="r" style="width:110px" id="rs${i}"></tr>`:`${s?`<td class="r" style="width:110px">${r.pid?peso(basePrice(P[r.pid])):''}<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">`
+  <td><div class="item-search"><input type="text" autocomplete="off" placeholder="Type item name…" value="${esc(r.pid?(P[r.pid]?.name||''):(r.search||''))}" oninput="searchItem(${i},this.value)" aria-label="Search item"><div class="item-suggestions" id="suggest${i}" hidden></div></div>${s?`<div class="lent" id="ln${i}"></div>`:''}
+  ${b?`${K==='in'?`<td><input type="number" min="0.01" step="0.01" value="${r.lp||''}" placeholder="If known" aria-label="Lender's price each" oninput="setR(${i},'lp',this.value)">`:''}<td class="r" style="width:110px" id="rs${i}"></tr>`:`${s?`<td class="r" style="width:110px">${r.pid?peso(basePrice(P[r.pid])):''}<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">`
      :`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">${can('price')?`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.np||''}" placeholder="${r.pid?'Now '+pe(P[r.pid].price||0):''}" aria-label="New selling price" oninput="setR(${i},'np',this.value)">`:''}`}
   <td class="r" style="width:110px" id="lt${i}">${s?'<td class="r" style="width:110px" id="rs'+i+'">':''}</tr>`}`).join('');
   tot();
 }
 function tot(){
   const s=K==='s',b=K==='in'||K==='out';let t=0;
-  R.forEach((r,i)=>{const v=toC(r.price)*mq(r);t+=v;if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?stk(r.pid):'';e.style.color=r.pid&&mq(r)>stk(r.pid)&&K!=='in'?'var(--r)':''}});
+  R.forEach((r,i)=>{const v=toC(r.price)*mq(r);t+=v;if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?stk(r.pid):'';e.style.color=r.pid&&mq(r)>stk(r.pid)&&K!=='in'?'var(--r)':''}const n=$('#ln'+i);if(n)n.innerHTML=lentNote(r)});
   if(b)return;
   if(!s){$('#sub').textContent=peso(t);t+=toC($('#r_other').value)+toC($('#r_del').value)}
   $('#tot').textContent=peso(t);
+}
+function lentNote(r){ // a borrowed item: what the lender charges, next to our selling price
+  const at=r.pid?owedAt(r.pid):null;if(at===null)return'';const low=at-toC(r.price);
+  return `Borrowed, ${P[r.pid].owe} not returned yet. ${at?`Lender's price: <b>${peso(at)}</b>`:"No lender's price yet."}${at&&low>0?`<br><b class="low">Selling below it by ${peso(low)} each</b>`:''}`;
 }
 function searchItem(i,value){
   R[i].search=value;R[i].pid='';hideItemSuggest();
@@ -45,7 +49,7 @@ addEventListener('resize',hideItemSuggest);
 addEventListener('scroll',e=>{if(!e.target.closest?.('.item-suggestions'))hideItemSuggest()},true);
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-choose-item]');if(!b)return;e.preventDefault();chooseItem(Number(b.dataset.row),b.dataset.pid)});
 function chooseItem(i,id){R[i].search='';setR(i,'pid',id)}
-function setR(i,k,v){R[i][k]=v;if(k==='pid'){if(v){R[i].price=pe(K==='s'?P[v].price:basePrice(P[v]));if(!mq(R[i]))R[i].qty=1}drawRows()}else tot()}
+function setR(i,k,v){R[i][k]=v;if(k==='pid'){R[i].lp='';if(v){R[i].price=pe(K==='s'?P[v].price:basePrice(P[v]));if(!mq(R[i]))R[i].qty=1}drawRows()}else tot()}
 const addR=(n=5)=>{R.push(...blank(n));drawRows();$('#rows').lastElementChild.scrollIntoView({block:'nearest'})};
 function saleForm(){
   return `<div class="mbox entry">${mh('s','SALES')}<div class="sec">SOLD TO :</div><div class="f4">

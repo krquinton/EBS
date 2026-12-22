@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fil"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Puhunan sa hiniraman</title>
+<meta name="claude:search" content="Clickable mockup, in Taglish, of asking what a partner store charges for items we borrow. A phone screen and a desktop table share the same sample list: enter a price while borrowing, skip it, add or correct it later, see it while selling the borrowed item, and see it filled in when paying.">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--k:#0b6380;--kl:#e2f0f5;--p:#5140b8;--pl:#f0edff;--r:#b83345;--a:#8a5a06;--al:#fff3d9;--t:#24243a;--m:#5c6076;--b:#d9dae6}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#dfe1ee;color:var(--t);font:16px/1.4 'DM Sans',system-ui,sans-serif}
+h1,h2,h3,p{margin:0}h1,h2,h3,.foot b{font-family:'Manrope','DM Sans',sans-serif;letter-spacing:-.02em;line-height:1.2}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #9a8cf0;outline-offset:2px}
+.intro{max-width:1320px;margin:auto;padding:28px 20px 20px}.intro h1{font-size:32px}.intro p{margin-top:6px;max-width:68ch;color:#45485e}
+.stage{max-width:1320px;margin:auto;padding:0 20px 40px;display:grid;grid-template-columns:384px minmax(0,1fr);gap:28px;align-items:start}
+.stage h2.where{font-size:18px;margin-bottom:10px}
+@media(max-width:1000px){.stage{grid-template-columns:minmax(0,1fr)}.ph{margin:auto}}
+@media(max-width:440px){.stage{padding:0 0 32px}.where{padding:0 16px}.intro{padding:20px 16px}}
+small{font-size:14px;color:var(--m);display:block}.late{color:var(--r)}.wait{color:var(--a);font-weight:600}
+.err{color:var(--r);font-size:14px;margin-top:4px}
+
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.stage .head h2.where{margin:0}.sw{display:flex;gap:4px}.sw button{min-height:44px;padding:0 16px;border:1px solid #b9bbcd;border-radius:12px;background:#fff;font-weight:600}.sw [aria-pressed=true]{background:var(--t);border-color:var(--t);color:#fff}
+@media(max-width:440px){.head{padding:0 16px}.stage .head h2.where{padding:0}}
+.sale{--k:#5140b8;--kl:#f0edff}
+.bn{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--al);font-size:14px;color:var(--t);font-weight:400}.bn.low{background:#fdecef}.bn b{font-variant-numeric:tabular-nums}
+.pc .bn{margin-top:6px;padding:7px 10px;font-size:13px}.pc td input{width:96px;padding:9px 10px;border:1px solid #dcdce9;border-radius:10px;text-align:right}.pc td{vertical-align:top}
+/* phone */
+.ph{position:relative;width:100%;max-width:384px;height:740px;background:#f7f7fb;border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 40px #24243a33}
+.top{display:flex;align-items:center;gap:8px;padding:8px 14px;min-height:60px;background:var(--k);color:#fff}.top h1{font-size:20px}
+.top button{border:0;background:none;width:44px;height:44px;margin-left:-8px;font-size:26px;line-height:1}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#fff;border-bottom:1px solid var(--b)}.tabs button{min-height:52px;border:0;border-bottom:3px solid transparent;background:none;font-weight:600;color:var(--m)}.tabs .on{color:var(--k);border-color:var(--k)}
+.owe{padding:14px 16px;background:var(--kl);border-bottom:1px solid var(--b)}.owe b{font:800 26px/1.15 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.scroll{flex:1;overflow-y:auto}.scroll.pad{padding:16px}
+.bw{padding:12px 16px;border-bottom:1px solid var(--b);background:#fff}.bw .pr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}.bw .pr b{font-variant-numeric:tabular-nums}
+.bw .do{display:flex;gap:8px}
+.alt{min-height:48px;padding:0 14px;border:1px solid var(--b);border-radius:14px;background:#fff;font-weight:600}
+.go{min-height:52px;padding:0 24px;border:0;border-radius:14px;background:var(--k);color:#fff;font-weight:700}.full{width:100%}.link{border:0;background:none;color:var(--k);font-weight:700;min-height:48px}
+.foot{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#fff;border-top:1px solid var(--b)}.foot div{flex:1}.foot b{font-size:23px;font-weight:800}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.f{display:block;margin-bottom:14px;font-size:14px;font-weight:600;color:var(--m)}
+.f input,.f select{display:block;width:100%;min-height:50px;margin-top:5px;padding:10px 14px;background:#fff;border:1px solid #b9bbcd;border-radius:12px;font-size:16px;font-weight:500;color:var(--t)}
+.sec{font-size:18px;margin:8px 0 10px}
+.item{background:#fff;border:1px solid var(--b);border-radius:16px;padding:14px;margin-bottom:10px}.item .line{display:flex;align-items:center;gap:12px;margin:8px 0 12px}
+.step{display:flex;border:1px solid #b9bbcd;border-radius:12px;overflow:hidden}.step button{width:44px;height:48px;border:0;background:var(--kl);color:var(--k);font-size:24px;font-weight:700}.step input{width:50px;border:0;text-align:center;font-weight:700;font-size:17px}
+.money{display:flex;align-items:center;height:50px;margin-top:5px;padding-left:14px;border:1px solid #b9bbcd;border-radius:12px;background:#fff;color:var(--t);font-weight:500}.money input{flex:1;height:46px;border:0;background:none;padding:0 10px 0 6px;margin:0;min-height:0;outline-offset:-3px}.bad .money{border:2px solid var(--r)}
+.hint{display:flex;justify-content:space-between;gap:10px;margin-top:5px;font-weight:400}
+.add{width:100%;min-height:56px;border:2px dashed var(--k);border-radius:16px;background:var(--kl);color:var(--k);font-weight:700}
+.shade{position:absolute;inset:0;background:#1c1a3199;display:flex;align-items:flex-end}.sheet{width:100%;background:#fff;border-radius:22px 22px 0 0;padding:20px 16px}.sheet h2{font-size:21px;margin-bottom:4px}.sheet p{color:var(--m);margin-bottom:14px}.sheet .f{margin-bottom:16px}
+.sum{width:100%;border-collapse:collapse;margin:0 0 14px}.sum td{padding:9px 0;border-top:1px solid var(--b);vertical-align:top}.sum td+td{text-align:right;font-variant-numeric:tabular-nums}
+.toast{position:absolute;left:16px;right:16px;top:70px;background:#24243a;color:#fff;border-radius:14px;padding:14px 16px;font-weight:600;text-align:center}
+
+/* desktop */
+.pc{position:relative;background:#f7f7fb;border-radius:20px;padding:24px;min-height:560px;box-shadow:0 12px 40px #24243a22;font-size:14px}
+.pc small{font-size:13px}.bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px}.bar h2{font-size:25px}
+.pc button{padding:9px 13px;border:1px solid #dcdce9;border-radius:12px;background:#fff;font-weight:600}.pc button.p{background:var(--p);border-color:var(--p);color:#fff}.pc [aria-pressed=true]{background:var(--pl);color:var(--p);border-color:var(--p)}
+.nums{display:flex;flex-wrap:wrap;gap:8px 40px;margin-bottom:16px}.nums b{font:700 26px/1.25 'Manrope',sans-serif;font-variant-numeric:tabular-nums}
+.card{background:#fff;border:1px solid #ededf4;border-radius:20px;padding:12px;overflow-x:auto}
+.pc table{width:100%;min-width:660px;border-collapse:collapse}.pc th,.pc td{padding:12px 10px;border-bottom:1px solid #f0f0f5;text-align:left}.pc th{background:#f8f8fc;color:var(--m);font-size:13px;white-space:nowrap}.pc .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.pc td button{padding:7px 10px;border-radius:9px}
+.pc .late{white-space:nowrap}.md{position:absolute;inset:0;border-radius:20px;background:#1c1a3177;display:grid;place-items:center;padding:16px}.box{width:min(480px,100%);background:#fff;border-radius:20px;padding:22px}.box h2{font-size:21px;margin-bottom:4px}.box .f{margin:14px 0 0}.box .f input{min-height:44px}.acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.seg{display:flex;gap:8px;margin-top:14px}.box p{color:var(--m)}
+</style></head><body>
+<div class="intro"><h1>Puhunan sa hiniraman</h1><p>Subukan: sa phone, manghiram at maglagay ng halaga o laktawan. Lalabas agad ito sa desktop. Sa Sales, makikita ang presyo ng hiram habang ibinebenta ang item. Halimbawa lang ang mga pangalan at halaga.</p></div>
+<div class="stage"><section><div class="head"><h2 class="where">Phone</h2><div class="sw" role="group" aria-label="Ipakita sa phone"><button data-a="show" data-w="ph" data-v="borrow" aria-pressed="true">Borrow</button><button data-a="show" data-w="ph" data-v="sale" aria-pressed="false">Sales</button></div></div><div class="ph" id="ph"></div></section><section><div class="head"><h2 class="where">Desktop</h2><div class="sw" role="group" aria-label="Ipakita sa desktop"><button data-a="show" data-w="pc" data-v="borrow" aria-pressed="true">Borrow</button><button data-a="show" data-w="pc" data-v="sale" aria-pressed="false">Sales</button></div></div><div class="pc" id="pc"></div></section></div>
+<script>{
+const $=(s,r=document)=>r.querySelector(s),peso=n=>'₱'+n.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+// '' = skipped (null), wrong = NaN
+const read=v=>{v=String(v).replace(/[₱,\s]/g,'');return v===''?null:Number(v)>0?Math.round(v*100)/100:NaN};
+const BAD='Maglagay ng halagang higit sa ₱0, o iwanang blangko.';
+let rows=[
+ {id:1,who:'Partner Uno',item:'Angle bar 1"',qty:6,left:4,price:240,ours:225,date:'Dis 18',due:'Dis 24'},
+ {id:2,who:'Partner Dos',item:'PVC pipe 2"',qty:5,left:5,price:null,ours:130,date:'Dis 16',due:'Dis 20',late:true}],nid=3;
+// The product keeps how many we owe and the latest lender's price, so a sale needs no extra reads.
+const SELL={'Angle bar 1"':[265,225],'PVC pipe 2"':[150,130],'Common nail 2"':[85,60],'Cement 1"':[80,53],'Paint brush 2"':[45,30]};
+let sale=[{item:'Angle bar 1"',qty:2,price:'265'},{item:'PVC pipe 2"',qty:1,price:'150'},{item:'Paint brush 2"',qty:1,price:'45'}],dview='borrow';
+const owed=i=>open().filter(r=>r.item===i),saleTotal=()=>sale.reduce((n,l)=>n+(read(l.price)||0)*l.qty,0);
+function notice(l,en){
+  const o=owed(l.item),n=o.reduce((a,r)=>a+r.left,0),r=o.filter(x=>x.price!==null).sort((a,b)=>b.id-a.id)[0];if(!n)return'';
+  const low=r&&read(l.price)<r.price;
+  return `<div class="bn ${low?'low':''}">${en?`Borrowed, ${n} not returned yet. `:`Hiniram, ${n} ang hindi pa naisasauli. `}${r?`${en?"Lender's price":'Puhunan sa hiniraman'}: <b>${peso(r.price)}</b>`:`<span class="wait">${en?"No lender's price yet":'Wala pang puhunan sa hiniraman'}</span>`}${low?`<br><b class="late">${en?`Selling below it by ${peso(r.price-read(l.price))} each`:`Lugi ng ${peso(r.price-read(l.price))} bawat isa kung babayaran ito`}</b>`:''}</div>`;
+}
+const fresh=()=>[{item:'Common nail 2"',qty:10,price:'',ours:60},{item:'Cement 1"',qty:3,price:'',ours:53}];
+let scr='list',sheet=null,lines=fresh(),who='Partner Uno',bad=[],toast='',md=null;
+const open=()=>rows.filter(r=>r.left>0),total=()=>open().reduce((n,r)=>n+(r.price||0)*r.left,0),none=()=>open().filter(r=>r.price===null).length,pcs=()=>lines.reduce((n,l)=>n+l.qty,0);
+const say=t=>{toast=t;phone();clearTimeout(say.t);say.t=setTimeout(()=>{toast='';$('.toast')?.remove()},2200)};
+
+function phone(){
+  const list=`<div class="top"><h1>Borrow Items</h1></div><div class="tabs"><button class="on">Hiniram natin (${open().length})</button><button data-a="out">Pinahiram natin (0)</button></div>
+  <div class="owe"><small>Babayaran kung walang isasauli</small><b>${peso(total())}</b>${none()?`<small class="wait">${none()} item ang wala pang puhunan</small>`:''}</div>
+  <div class="scroll">${open().map(r=>`<div class="bw"><b>${r.item}</b><small>${r.who}, ${r.date}</small><small>${r.left<r.qty?`${r.left} sa ${r.qty} ang hindi pa naisasauli`:r.left+' pcs'}</small>${r.due?`<small class="${r.late?'late':''}">${r.late?'Lampas na, dapat ':'Isauli bago ang '}${r.due}</small>`:''}
+   <div class="pr"><span>${r.price===null?'<span class="wait">Wala pang puhunan</span>':`<b>${peso(r.price)}</b> bawat isa<small>${peso(r.price*r.left)} lahat</small>`}</span><span class="do"><button class="alt" data-a="price" data-id="${r.id}">${r.price===null?'Ilagay':'Palitan'}</button><button class="alt" data-a="ret">Isauli</button></span></div></div>`).join('')}</div>
+  <div class="foot"><button class="go full" data-a="form">+ Manghiram</button></div>`;
+  const form=`<div class="top"><button data-a="list" aria-label="Bumalik">‹</button><h1>Hiniram natin</h1></div><div class="scroll pad"><div class="two"><label class="f">Petsa<input type="date" value="2026-12-22"></label><label class="f">Isauli bago ang<input type="date"></label></div>
+  <label class="f">Partner store<select id="who">${['Partner Uno','Partner Dos'].map(w=>`<option ${w===who?'selected':''}>${w}</option>`).join('')}</select></label><h2 class="sec">Items (${lines.length})</h2>
+  ${lines.map((l,i)=>`<div class="item"><b>${l.item}</b><div class="line"><div class="step"><button data-a="qty" data-i="${i}" data-n="-1" aria-label="Bawasan">−</button><input value="${l.qty}" readonly aria-label="Bilang"><button data-a="qty" data-i="${i}" data-n="1" aria-label="Dagdagan">+</button></div><small>pcs</small></div>
+   <label class="f ${bad[i]?'bad':''}" style="margin:0">Puhunan sa hiniraman, bawat isa<span class="money">₱<input inputmode="decimal" data-l="${i}" value="${l.price}" placeholder="Kung alam na"></span>${bad[i]?`<span class="err">${BAD}</span>`:''}<span class="hint"><span>Sa atin: ${peso(l.ours)}</span><span data-t="${i}">${lineTotal(l)}</span></span></label></div>`).join('')}
+  <button class="add" data-a="same">+ Magdagdag ng item</button></div><div class="foot"><div><small>Total</small><b id="pcs">${pcs()} pcs</b></div><button class="go" data-a="check">I-check</button></div>`;
+  const sell=`<div class="top"><h1>Sales (Benta)</h1></div><div class="scroll pad"><h2 class="sec">Items (${sale.length})</h2>${sale.map((l,i)=>`<div class="item"><b>${l.item}</b><div class="line" style="margin-bottom:0"><div class="step"><button data-a="sq" data-i="${i}" data-n="-1" aria-label="Bawasan">−</button><input value="${l.qty}" readonly aria-label="Bilang"><button data-a="sq" data-i="${i}" data-n="1" aria-label="Dagdagan">+</button></div><label class="money" style="flex:1;margin:0">₱<input inputmode="decimal" data-s="${i}" value="${l.price}" aria-label="Presyo bawat isa"></label></div><small style="margin-top:8px">Puhunan natin: ${peso(SELL[l.item][1])}</small><div data-nt="${i}">${notice(l)}</div></div>`).join('')}<button class="add" data-a="same">+ Magdagdag ng item</button></div><div class="foot"><div><small>Total</small><b data-st>${peso(saleTotal())}</b></div><button class="go" data-a="ssame">I-check</button></div>`;
+  $('#ph').classList.toggle('sale',scr==='sale');
+  let s='';
+  if(sheet==='check')s=`<h2>I-check ang hiram</h2><p>${who}, Dis 22</p><table class="sum">${lines.map(l=>{const p=read(l.price);return`<tr><td>${l.item}<small>${l.qty} pcs${p?` × ${peso(p)}`:''}</small></td><td>${p?peso(p*l.qty):'<span class="wait">Wala pang puhunan</span>'}</td></tr>`}).join('')}</table><button class="go full" data-a="save">I-save ang hiram</button><button class="link full" data-a="close">Balikan at ayusin</button>`;
+  else if(sheet){const r=rows.find(x=>x.id===sheet);s=`<h2>Puhunan sa hiniraman</h2><p>${r.item}<br>${r.who}, ${r.left} ang hindi pa naisasauli</p><label class="f">Magkano bawat isa?<span class="money">₱<input id="sp" inputmode="decimal" value="${r.price??''}"></span><span class="err" id="se" role="alert"></span><span class="hint">Sa atin: ${peso(r.ours)}</span></label><button class="go full" data-a="savePrice">I-save ang puhunan</button><button class="link full" data-a="close">Huwag muna</button>`}
+  const y=$('.scroll',$('#ph'))?.scrollTop||0;$('#ph').innerHTML=(scr==='sale'?sell:scr==='list'?list:form)+(s?`<div class="shade"><div class="sheet" role="dialog" aria-modal="true">${s}</div></div>`:'')+(toast?`<div class="toast" role="status">${toast}</div>`:'');$('.scroll',$('#ph')).scrollTop=y;
+}
+function lineTotal(l){const p=read(l.price);return p?`${l.qty} × ${peso(p)} = ${peso(p*l.qty)}`:''}
+
+function desk(){
+  if(dview==='sale'){$('#pc').innerHTML=`<div class="bar"><h2>Encode sale</h2></div><div class="card"><table><thead><tr><th class="n">Quantity<th>Item<th class="n">Our cost<th class="n">Price<th class="n">Total</tr></thead><tbody>${sale.map((l,i)=>`<tr><td class="n">${l.qty}<td>${l.item}<div data-nd="${i}">${notice(l,1)}</div><td class="n">${peso(SELL[l.item][1])}<td class="n"><input inputmode="decimal" data-s="${i}" value="${l.price}" aria-label="Price of ${l.item.replace('"',' in')}"><td class="n" data-lt="${i}">${peso((read(l.price)||0)*l.qty)}</tr>`).join('')}</tbody></table></div><div class="nums" style="justify-content:flex-end;margin-top:16px"><div><small>Total</small><b data-st>${peso(saleTotal())}</b></div></div>`;return}
+  let box='';
+  if(md){const r=rows.find(x=>x.id===md.id);
+    if(md.k==='price')box=`<h2>Lender's price</h2><p>${r.item}, ${r.who}</p><label class="f">Price each ₱<input id="dp" inputmode="decimal" value="${r.price??''}"></label><div class="err" id="de" role="alert"></div><div class="acts"><button data-a="x">Cancel</button><button class="p" data-a="dPrice">Save</button></div>`;
+    else box=`<h2>Settle ${r.item}</h2><p>${r.who}, we owe ${r.left}</p><div class="seg"><button data-a="kind" data-k="item" aria-pressed="${md.kind==='item'}">Returned the item</button><button data-a="kind" data-k="pay" aria-pressed="${md.kind==='pay'}">Paid money</button></div><label class="f">Quantity<input id="dq" inputmode="numeric" value="${md.q??r.left}"></label>${md.kind==='pay'?`<label class="f">Price each ₱<input id="dp" inputmode="decimal" value="${(r.price??r.ours).toFixed(2)}"></label><small class="${r.price===null?'wait':''}" style="margin-top:6px">${r.price===null?'No lender\'s price yet, so this is our own cost. Check it before saving.':'Filled in from the lender\'s price. You can change it.'}</small>`:''}<div class="err" id="de" role="alert"></div><div class="acts"><button data-a="x">Cancel</button><button class="p" data-a="settle">Save</button></div>`}
+  $('#pc').innerHTML=`<div class="bar"><h2>Borrow</h2><div class="seg" style="margin:0"><button class="p" data-a="dsame">+ We borrowed</button><button class="p" data-a="dsame">+ We lent</button></div></div>
+  <div class="nums"><div><small>To pay if nothing is returned</small><b>${peso(total())}</b></div><div><small>Items with no lender's price</small><b>${none()}</b></div></div>
+  <div class="card"><table><thead><tr><th>Partner store<th>Item<th class="n">We owe<th class="n">Lender's price<th class="n">Total<th>Return by<th>Actions</tr></thead><tbody>${open().map(r=>`<tr><td>${r.who}<small>${r.date}</small><td>${r.item}<td class="n">${r.left} of ${r.qty}<td class="n">${r.price===null?'<span class="wait">None yet</span>':peso(r.price)}<td class="n">${r.price===null?'—':peso(r.price*r.left)}<td class="${r.late?'late':''}">${r.late?'Overdue, ':''}${r.due||'—'}<td style="white-space:nowrap"><button data-a="dset" data-id="${r.id}">${r.price===null?'Add price':'Edit price'}</button> <button data-a="dsettle" data-id="${r.id}">Settle</button></tr>`).join('')||'<tr><td colspan="7">We have nothing to return.</td></tr>'}</tbody></table></div><p id="dn" role="status" style="margin-top:12px;color:var(--m)"></p>${box?`<div class="md"><div class="box" role="dialog" aria-modal="true">${box}</div></div>`:''}`;
+}
+const both=()=>{phone();desk()};
+const act={
+  show(b){b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));sheet=null;md=null;if(b.dataset.w==='ph')scr=b.dataset.v==='sale'?'sale':'list';else dview=b.dataset.v;both()},
+  sq(b){const l=sale[b.dataset.i];l.qty=Math.max(1,l.qty+Number(b.dataset.n));both()},ssame(){say('Kapareho ng dati ang pag-check at pag-save')},
+  list(){scr='list';bad=[];phone()},form(){scr='form';phone();$('.scroll',$('#ph')).scrollTop=0},close(){sheet=null;phone()},
+  qty(b){const l=lines[b.dataset.i];l.qty=Math.max(1,l.qty+Number(b.dataset.n));phone()},
+  check(){bad=lines.map(l=>Number.isNaN(read(l.price)));if(!bad.includes(true))sheet='check';phone();$('.bad input')?.focus()},
+  save(){lines.forEach(l=>rows.unshift({id:nid++,who,item:l.item,qty:l.qty,left:l.qty,price:read(l.price),ours:l.ours,date:'Dis 22',due:''}));lines=fresh();sheet=null;scr='list';desk();say('Na-save ang hiram')},
+  price(b){sheet=Number(b.dataset.id);phone();$('#sp').focus()},
+  savePrice(){const v=read($('#sp').value);if(!v)return $('#se').textContent='Maglagay ng halagang higit sa ₱0.';rows.find(r=>r.id===sheet).price=v;sheet=null;desk();say('Na-save ang puhunan')},
+  same(){say('Kapareho ng dati ang pagpili ng item')},ret(){say('Kapareho ng dati ang pagsauli')},out(){say('Walang nagbago sa Pinahiram natin')},
+  dsame(){$('#dn').textContent="The \"We borrowed\" form gets the same optional price per item. \"We lent\" does not change."},
+  dset(b){md={k:'price',id:Number(b.dataset.id)};desk();$('#dp').focus()},dsettle(b){md={k:'settle',id:Number(b.dataset.id),kind:'pay'};desk()},x(){md=null;desk()},kind(b){md.q=$('#dq').value;md.kind=b.dataset.k;desk()},
+  dPrice(){const v=read($('#dp').value);if(!v)return $('#de').textContent='Enter a price above ₱0.';rows.find(r=>r.id===md.id).price=v;md=null;both()},
+  settle(){const r=rows.find(x=>x.id===md.id),q=Number($('#dq').value),v=md.kind==='pay'?read($('#dp').value):0;if(!Number.isInteger(q)||q<1||q>r.left)return $('#de').textContent=`Enter a quantity from 1 to ${r.left}.`;if(md.kind==='pay'&&!v)return $('#de').textContent='Enter a price above ₱0.';r.left-=q;const t=md.kind==='pay'?`Paid ${peso(v*q)} to ${r.who}.`:`Returned ${q} to ${r.who}.`;md=null;both();$('#dn').textContent=t}
+};
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b)});
+addEventListener('change',e=>{if(e.target.id==='who')who=e.target.value});
+addEventListener('input',e=>{const s=e.target.dataset.s;if(s!==undefined){const l=sale[s];l.price=e.target.value;document.querySelectorAll(`[data-s="${s}"]`).forEach(x=>{if(x!==e.target)x.value=l.price});const set=(q,v)=>{const x=$(q);if(x)x.innerHTML=v};set(`[data-nt="${s}"]`,notice(l));set(`[data-nd="${s}"]`,notice(l,1));set(`[data-lt="${s}"]`,peso((read(l.price)||0)*l.qty));document.querySelectorAll('[data-st]').forEach(x=>x.textContent=peso(saleTotal()));return}
+  const i=e.target.dataset.l;if(i!==undefined){lines[i].price=e.target.value;$(`[data-t="${i}"]`).textContent=lineTotal(lines[i])}});
+both();
+}</script></body></html>
