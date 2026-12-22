@@ -7,9 +7,9 @@ const { basePrice, priceUpdated, fmtTin, tinOk } = new Function(`const today=()=
 // Posts a restock through the real postRest with a fake Firestore batch.
 async function restock(product, row) {
   const P = { p: product }, writes = [], bt = { set: (r, d) => writes.push([r.path, d]), update: (r, d) => writes.push([r, d]) };
-  const field = { r_date: '2026-12-22', r_sup: 'S', r_ref: '', r_notes: '', r_other: '0', r_del: '0' };
+  const field = { r_date: '2026-12-22', r_sup: 'v', r_ref: '', r_notes: '', r_other: '0', r_del: '0' };
   const env = { P, R: [{ pid: 'p', ...row }], $: s => ({ value: field[s.slice(1)] ?? '' }), today: () => '2026-12-22', toC: v => Math.round(parseFloat(v || 0) * 100), peso: String,
-    uiAlert: m => { throw Error(m) }, uiConfirm: async () => true, transactionRef: c => ({ path: c, id: 'r' }), nid: c => ({ path: c }), fs: { batch: () => bt, doc: p => p }, inc: n => n, stk: i => P[i].stock, me: { uid: 'u', name: 'U' }, TS: 0, basePrice, send: async () => true, closeM() {} };
+    supplierCache: [{ id: 'v', name: 'S' }], uiAlert: m => { throw Error(m) }, uiConfirm: async () => true, transactionRef: c => ({ path: c, id: 'r' }), nid: c => ({ path: c }), fs: { batch: () => bt, doc: p => p }, inc: n => n, stk: i => P[i].stock, me: { uid: 'u', name: 'U' }, TS: 0, basePrice, send: async () => true, closeM() {} };
   await new Function(...Object.keys(env), read('restock.js') + ';return postRest()')(...Object.values(env));
   return { up: writes.find(w => w[0] === 'products/p')[1], history: writes.filter(w => w[0] === 'priceHistory').map(w => w[1].type) };
 }
