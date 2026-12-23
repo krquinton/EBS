@@ -68,7 +68,7 @@ function prepImport(rows,fn){
     o.err=!o.name?'Name is required':[o.stock,o.level].some(v=>!Number.isInteger(v)||v<0)?'Stock/Level must be a whole number ≥ 0':[o.cost,o.price].some(v=>!isFinite(v)||v<0)?'Invalid cost/price':sl&&(skus.has(sl)||sS.has(sl))?'Duplicate SKU':(names.has(nl)||sN.has(nl))?'Duplicate name':'';
     if(!o.err){if(sl)sS.add(sl);sN.add(nl)}return o});
   IMPFN=fn;K='i';const bad=IMP.filter(x=>x.err).length,ok=IMP.length-bad;
-  $('#md').innerHTML=`<div class="mbox">${mh('s','IMPORT PRODUCTS')}<p>${esc(fn)} · <b>${ok}</b> valid, <b style="color:var(--r)">${bad}</b> with errors (will be skipped)${IMP.length>500?' · showing the first 500 rows only':''}</p>
+  $('#md').innerHTML=`<div class="mbox">${mh('Import products')}<p>${esc(fn)} · <b>${ok}</b> valid, <b style="color:var(--r)">${bad}</b> with errors (will be skipped)${IMP.length>500?' · showing the first 500 rows only':''}</p>
   <div class="w" style="max-height:55vh;overflow:auto"><table><thead><tr><th>Row<th>Name<th>SKU<th>Unit<th class="r">Stock<th class="r">Cost<th class="r">Price<th class="r">Level<th>Status</tr></thead><tbody>${IMP.slice(0,500).map(x=>`<tr><td>${x.line}<td>${esc(x.name)}<td>${esc(x.sku)}<td>${esc(x.unit)}<td class="r">${isNaN(x.stock)?'?':x.stock}<td class="r">${isNaN(x.cost)?'?':x.cost.toFixed(2)}<td class="r">${isNaN(x.price)?'?':x.price.toFixed(2)}<td class="r">${isNaN(x.level)?'?':x.level}<td>${x.err?`<span class="tag no">${x.err}</span>`:'<span class="tag ok">OK</span>'}</tr>`).join('')}</tbody></table></div>
   <p><button onclick="closeM()">Cancel</button> <button class="p" id="ib" ${ok?'':'disabled'} onclick="doImport()">Import ${ok} product</button></p></div>`;
   $('#md').classList.add('on');

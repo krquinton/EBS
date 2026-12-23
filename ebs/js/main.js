@@ -20,6 +20,7 @@ auth.onAuthStateChanged(async u=>{
 });
 function start(){
   $('#login').hidden=true;$('#app').hidden=false;$('#who').textContent=`${me.name} (${ROLES[me.role]||me.role})`;document.querySelectorAll('nav a').forEach(a=>a.hidden=!canPage(a.dataset.p));
+  const [sale,stock]=$('#quick').children;sale.hidden=!can('sales');stock.hidden=!can('restock');$('#quick').hidden=sale.hidden&&stock.hidden;
   if(started)return;started=true;
   C('products').onSnapshot(s=>{const next={};s.forEach(d=>next[d.id]=d.data());const sig=signatureOf(next);if(sig!==productSignature){P=next;productSignature=sig;refreshProductIndex();soft()}},()=>{});
   if(me.role==='superadmin'){C('users').onSnapshot(s=>{const next={};s.forEach(d=>next[d.id]=d.data());if(signatureOf(next)!==signatureOf(U)){U=next;soft()}},()=>{});C('requests').onSnapshot(s=>{const next={};s.forEach(d=>next[d.id]=d.data());if(signatureOf(next)!==signatureOf(Q)){Q=next;soft()}},()=>{})}
@@ -28,6 +29,9 @@ function start(){
 const net=()=>{const e=$('#net'),o=navigator.onLine;e.textContent=(o?'● Online':'● Offline: saved on this device, will sync when connected')+(PEND?` · ${PEND} pending sync`:'');e.style.color=o?'var(--g)':'var(--r)'};
 addEventListener('online',()=>{net();if(me)checkOutbox()});addEventListener('offline',net);
 const soft=()=>{if(cur==='count'||cur==='reports'||cur==='analytics'||renderQueued)return;renderQueued=true;requestAnimationFrame(()=>{renderQueued=false;if(!$('#md').classList.contains('on'))cur==='suppliers'&&SUP?drawSup():cur==='customers'&&$('.trail-workspace')?drawTrail():render()})};
+
+// On narrow screens the header scrolls away until only the + Sale and + Restock row is left; --up is the height above that row.
+new ResizeObserver(([e])=>{const h=e.target,q=$('#quick');h.style.setProperty('--up',(q.offsetHeight?q.offsetTop-10:h.offsetHeight)+'px')}).observe($('#app header'));
 
 /* ---------- collapsible sidebar (remembered per browser) ---------- */
 const setNav=mini=>{$('#app').classList.toggle('mini',mini);$('#navBtn').setAttribute('aria-expanded',!mini)};

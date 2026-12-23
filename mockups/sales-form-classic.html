@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBS sales form mockup, original layout</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sales-form-classic.css">
+</head>
+<body>
+<div class="review" role="group" aria-label="Mockup colors"><span>Mockup only. Color:</span>
+  <button data-color="navy">Navy</button><button data-color="graphite">Graphite</button><button data-color="purple">Purple</button></div>
+
+<form class="sale" role="dialog" aria-labelledby="title" autocomplete="off">
+  <header class="sale__header">
+    <h1 class="sale__title" id="title">New sale</h1>
+    <button type="button" class="sale__close" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+
+  <div class="details">
+    <h2 class="details__heading">Sold to</h2>
+    <label class="field">Date<input class="field__control" id="date" type="date"></label>
+    <label class="field">Customer<input class="field__control" id="customer" list="customers" placeholder="Type to search customers"></label>
+    <label class="field">Account<input class="field__control" id="account" placeholder="Select a customer first" disabled></label>
+    <label class="field">Mode of payment<select class="field__control" id="mode"><option>Cash<option>Check<option>Charge<option>Lost</select></label>
+    <label class="field">DR number<input class="field__control" placeholder="Optional"></label>
+    <label class="field">PO number<input class="field__control" placeholder="Optional"></label>
+    <label class="field">SI number<input class="field__control" placeholder="Optional"></label>
+    <label class="field">Notes<input class="field__control" placeholder="Required for Lost"></label>
+  </div>
+
+  <div class="items">
+    <table class="items__table">
+      <colgroup><col class="col-qty"><col><col class="col-money"><col class="col-money"><col class="col-money"><col class="col-stock"></colgroup>
+      <thead><tr><th class="is-qty">Quantity</th><th class="is-name">Item</th><th>Base price</th><th>Price</th><th>Total</th><th>Stock left</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <footer class="sale__footer">
+    <button type="button" class="button" id="addRows">Add rows</button>
+    <div class="sale__total">Total <output id="total"></output></div>
+    <button type="button" class="button" id="clear">Clear</button>
+    <button type="submit" class="button button--primary">Record sale</button>
+  </footer>
+</form>
+<datalist id="customers"><option>Dela Cruz Builders<option>Mendoza Hardware<option>Reyes Construction<option>Santos Residence</datalist>
+<datalist id="products"></datalist>
+
+<script>
+// Sample data. The real app keeps its own search lists; the browser's list stands in for them here.
+const $=s=>document.querySelector(s),rows=$('#rows');
+const P={'Cement 40kg':[230,240,170],'PVC pipe 1/2"':[110,115,60],'Tie wire 1kg':[82,85,35],'Common nail 2" 1kg':[60,85,6],'Plywood 1/4':[385,430,24],'Paint brush 2"':[28,45,41]};
+const peso=n=>'₱'+n.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+$('#products').append(...Object.keys(P).map(n=>new Option(n,n)));
+function addRows(n){for(let i=0;i<n;i++)rows.insertAdjacentHTML('beforeend',`<tr>
+  <td class="is-qty is-input"><input class="items__input" data-k="qty" type="text" inputmode="numeric" aria-label="Quantity"></td>
+  <td class="is-name is-input"><input class="items__input" data-k="name" list="products" placeholder="Type item name" aria-label="Item"></td>
+  <td class="is-computed" data-k="base"></td>
+  <td class="is-input"><input class="items__input" data-k="price" type="text" inputmode="decimal" aria-label="Price"></td>
+  <td class="is-computed" data-k="line"></td><td class="is-computed" data-k="stock"></td></tr>`)}
+const cell=(r,k)=>r.querySelector(`[data-k=${k}]`);
+function update(){
+  let sum=0;
+  for(const r of rows.rows){const p=P[cell(r,'name').value],q=+cell(r,'qty').value||0,t=p?q*(+cell(r,'price').value||0):0;sum+=t;
+    cell(r,'base').textContent=p?peso(p[0]):'';cell(r,'line').textContent=p?peso(t):'';cell(r,'stock').textContent=p?p[2]:'';cell(r,'stock').classList.toggle('is-short',!!p&&q>p[2])}
+  $('#total').textContent=peso(sum);
+}
+function pick(r){const p=P[cell(r,'name').value];if(p){cell(r,'price').value=p[1].toFixed(2);cell(r,'qty').value||=1}}
+rows.oninput=e=>{if(e.target.dataset.k==='name')pick(e.target.closest('tr'));update()};
+function customer(){const a=$('#account');a.disabled=!$('#customer').value;a.placeholder=a.disabled?'Select a customer first':'Type to search accounts'}
+$('#customer').oninput=customer;
+function blank(){$('.sale').reset();$('#date').value=new Date().toLocaleDateString('en-CA');rows.replaceChildren();addRows(10);customer();update()}
+$('#addRows').onclick=()=>{addRows(5);rows.lastElementChild.scrollIntoView({block:'nearest'})};
+$('#clear').onclick=blank;
+$('.sale').onsubmit=e=>e.preventDefault();
+function color(c){document.documentElement.dataset.theme=c;document.querySelectorAll('[data-color]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.color===c))}
+document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>color(b.dataset.color));
+
+color('navy');blank();
+$('#customer').value='Reyes Construction';customer();$('#account').value='RC-01 School building';
+[['Cement 40kg',20],['PVC pipe 1/2"',12],['Common nail 2" 1kg',10]].forEach(([n,q],i)=>{const r=rows.rows[i];cell(r,'name').value=n;cell(r,'qty').value=q;pick(r)});
+update();
+</script>
+</body>
+</html>
