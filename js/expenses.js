@@ -34,12 +34,14 @@ async function needCash(){ // before any window that moves cash
   return true;
 }
 // Everything that moves cash is one transaction: all of it is saved, or none. news = ids of the expenses it adds.
-async function spendTx(done,news,fn){
+// drawer = false for money that never touches the drawer, so a closed day does not matter.
+const dayOpen=async t=>{if((await t.get(fs.doc('cashDays/'+today()))).exists)throw Error('Today is already closed. Reopen it in Daily Sales first.')};
+async function spendTx(done,news,fn,drawer=true){
   if(SPENDING)return false;if(!navigator.onLine){uiAlert('This needs an internet connection.');return false}
   SPENDING=true;toast('Saving…',20000);
   try{
     await fs.runTransaction(async t=>{
-      if((await t.get(fs.doc('cashDays/'+today()))).exists)throw Error('Today is already closed. Reopen it in Daily Sales first.');
+      if(drawer)await dayOpen(t);
       for(const id of news)if((await t.get(fs.doc('expenses/'+id))).exists)throw Error('This was already saved.'); // the first try worked but its answer was lost
       await fn(t);
     });
