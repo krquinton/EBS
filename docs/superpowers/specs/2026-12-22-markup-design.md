@@ -1,6 +1,6 @@
 # Markup and low-price warnings: design
 
-Status: approved by the owner on 2026-12-22, built on 2026-12-23. Not committed or published yet.
+Status: approved by the owner on 2026-12-22, built on 2026-12-23. Published on 2026-12-23.
 
 ## Why
 The owner wants to know the average markup (patong) on our items, and to be warned when an item sells for too little. Today Analytics only warns when a price is below cost.
