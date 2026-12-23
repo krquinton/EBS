@@ -30,7 +30,7 @@ function useNumber(a,no){
 }
 function freeNumber(a,no){
   const n=Number(no),miss={...a?.miss};if(!a?.last)return{last:'',miss};
-  if(n===Number(a.last))return{last:padLike(n-1,a.last),miss};
+  if(n===Number(a.last)){let k=n-1;while(miss[k])delete miss[k--];return{last:padLike(k,a.last),miss}} // the numbers it skipped were not skipped after all
   if(n<Number(a.last)&&Number(a.last)-n<=BOOK)miss[n]=true;
   return{last:a.last,miss};
 }

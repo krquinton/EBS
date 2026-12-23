@@ -11,11 +11,12 @@ const WIPES={
  stock:{name:'Stock',verb:'Reset',word:'RESET STOCK',info:'Sets the stock of every product to 0. Products and history stay.',cols:[],fix:['products',p=>p.stock?{stock:inc(-p.stock),upAt:TS}:null],note:'Borrowed items still count as owed.'},
  prices:{name:'Price history',info:'Old price and cost changes. Current prices stay.',cols:['priceHistory']},
  expenses:{name:'Expenses',info:'Expenses, cash requests and closed days.',cols:['expenses','cashRequests','cashDays'],note:'Payrolls paid through these expenses can no longer be undone.'},
+ banks:{name:'Checking accounts',info:'Checks, deposits, interest and balances of both accounts.',cols:['bankEntries'],note:'Supplier payments, customer payments and expenses made by check stay as they are.'},
  payroll:{name:'Payroll',info:'Employees, pay rates, work hours, payrolls, cash advances and saved pay (Ipon).',cols:['employees','employeePay','timesheets','payrolls','cashAdvances','savings'],note:'Payroll expenses stay in Expenses.'},
  logs:{name:'Logs',info:'Audit log, sync conflicts and checked Analytics problems. Records of deleted data always stay.',cols:['auditLogs','syncConflicts','checks']}
 };
 WIPES.all={name:'All data',word:'DELETE ALL DATA',info:'Everything above. Only users, permissions, the list of monthly bills and the minimum markup stay.',cols:[...new Set(Object.values(WIPES).flatMap(w=>w.cols))]};
-const COL_NAMES={supplierPayments:'supplier payments',borrows:'borrow records',borrowReturns:'borrow returns',priceHistory:'price changes',stockCounts:'stock counts',movements:'stock ledger entries',cashRequests:'cash requests',cashDays:'closed days',employeePay:'pay rates',timesheets:'weeks of work hours',cashAdvances:'cash advances',savings:'saved pay entries',auditLogs:'audit log entries',syncConflicts:'sync conflicts',checks:'checked problems'};
+const COL_NAMES={supplierPayments:'supplier payments',borrows:'borrow records',borrowReturns:'borrow returns',priceHistory:'price changes',stockCounts:'stock counts',movements:'stock ledger entries',cashRequests:'cash requests',cashDays:'closed days',employeePay:'pay rates',timesheets:'weeks of work hours',cashAdvances:'cash advances',savings:'saved pay entries',bankEntries:'checking account entries',auditLogs:'audit log entries',syncConflicts:'sync conflicts',checks:'checked problems'};
 const wipeWord=k=>WIPES[k].word||'DELETE '+WIPES[k].name.toUpperCase();
 const WIPE_BATCH=200; // up to 2 writes each, and Firestore takes 500 in one batch
 let WIPE=null;
@@ -36,6 +37,7 @@ async function wipeLoad(k,progress=()=>{}){
   if(w.moves)dels.movements=await wipeRead(C('movements').where('type','in',w.moves),seen);
   if(dels.auditLogs)dels.auditLogs=dels.auditLogs.filter(d=>d.data().action!=='DATA_DELETE');
   if(w.fix)for(const d of await wipeRead(C(w.fix[0]),seen)){const up=w.fix[1](d.data());if(up)fixes.push({d,up})}
+  if(dels.bankEntries){const d=await fs.doc('meta/banks').get({source:'server'});if(d.exists)fixes.push({d,up:{list:{},...stamp()}})} // the totals go with the entries
   return{k,dels,fixes,total:Object.values(dels).reduce((a,l)=>a+l.length,fixes.length)};
 }
 const wipeCounts=t=>({...Object.fromEntries(Object.entries(t.dels).filter(([,l])=>l.length).map(([c,l])=>[c,l.length])),...(t.fixes.length?{changed:t.fixes.length}:{})});
