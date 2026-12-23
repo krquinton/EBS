@@ -1,6 +1,12 @@
 {
   "firestore": { "rules": "ebs/firestore.rules", "indexes": "firestore.indexes.json" },
+  "hosting": {
+    "public": "ebs",
+    "ignore": ["firestore.rules", "**/.*"],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  },
   "emulators": {
+    "hosting": { "host": "127.0.0.1", "port": 5005 },
     "auth": { "host": "127.0.0.1", "port": 9099 },
     "firestore": { "host": "127.0.0.1", "port": 8787 },
     "ui": { "enabled": false }
