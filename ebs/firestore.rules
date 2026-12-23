@@ -26,6 +26,11 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create: if request.auth != null && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.role == 'superadmin';
     }
+    // Lowest markup allowed on any item, in percent. An item can have its own in products/{id}.minUp.
+    match /meta/pricing {
+      allow read: if can('analytics');
+      allow create, update: if can('price') && mine() && request.resource.data.minUp is number && request.resource.data.minUp >= 0 && request.resource.data.minUp <= 1000;
+    }
     match /requests/{uid} {
       allow read, delete: if sup();
       allow create, update: if request.auth != null && (request.auth.uid == uid || sup());
@@ -36,12 +41,13 @@ service cloud.firestore {
       allow read: if act();
       allow create: if can('products') && request.resource.data.keys().hasAll(['name','price','cost','stock']);
       // Each group of fields needs its own permission. Restock moves the average cost, so it may write cost.
-      allow update: if changed().hasOnly(['stock','owe','oweAt','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','active','deletedAt','deletedBy','deleteReason'])
+      allow update: if changed().hasOnly(['stock','owe','oweAt','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','special','minUp','active','deletedAt','deletedBy','deleteReason'])
         && (!changed().hasAny(['stock']) || can('sales') || can('restock') || can('count') || can('saleAdmin') || can('reverse'))
         && (!changed().hasAny(['cost','base']) || can('cost') || can('restock') || can('reverse') || paysBorrowed())
         && (!changed().hasAny(['owe','oweAt','lent']) || can('sales') || can('saleAdmin'))
         && (!changed().hasAny(['price','priceWas','priceAt']) || can('price') || can('reverse'))
-        && (!changed().hasAny(['name','sku','unit','restock']) || can('products'))
+        && (!changed().hasAny(['minUp']) || can('price'))
+        && (!changed().hasAny(['name','sku','unit','restock','special']) || can('products'))
         && (!changed().hasAny(['active','deletedAt','deletedBy','deleteReason']) || can('reverse'));
     }
 

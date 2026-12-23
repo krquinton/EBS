@@ -24,7 +24,7 @@ const cases = {
   chargeOverStock: [{ field: sale, R: [lines[0], { ...lines[1], qty: '5' }, lines[2]], prompts: ['Recount'] }, 'sales.js', `selectedCustomer={id:'c1'};selectedAccountId='a1';return postSale()`],
   lost: [{ field: { ...sale, s_mode: 'Lost' }, R: [lines[0]] }, 'sales.js', `selectedCustomer={id:'c1'};return postSale()`],
   restock: [{ field: { r_date: '2026-12-22', r_sup: 'v', r_due: '2027-01-21', r_ref: 'I1', r_notes: 'n', r_other: '0.01', r_del: '100' }, R: [{ pid: 'a', qty: '10', price: '70', np: '90' }, { pid: 'b', qty: '3', price: '150', np: '' }] }, 'restock.js', 'return postRest()'],
-  price: [{ prompts: ['90', 'Supplier'] }, 'products.js', `return editPrice('a')`],
+  price: [{}, 'products.js', `return send(buildPrice('a',9000,'Supplier').bt)`],
   borrowIn: borrow('in'), borrowOut: borrow('out'), returnIn: settle('in', 'item'), returnOut: settle('out', 'item'), payIn: settle('in', 'pay'), payOut: settle('out', 'pay')
 };
 for (const [name, [opt, file, code]] of Object.entries(cases)) assert.deepEqual(await setup(opt).run(POST + ';' + read(file), code), expected[name], name);

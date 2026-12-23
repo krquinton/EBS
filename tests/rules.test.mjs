@@ -20,7 +20,7 @@ let bad = 0, n = 0;
 const check = (name, got, allowed) => { n++; if (got !== (allowed ? 200 : 403)) { bad++; console.log('FAIL', name, '- expected', allowed ? 'allow' : 'deny', 'got', got) } };
 
 await commit('root', [
-  set('meta/app', { bootstrapped: true }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
+  set('meta/app', { bootstrapped: true }), set('meta/pricing', { minUp: 10, by: 'x' }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
   set('products/p', { name: 'a', sku: 's', unit: 'pc', restock: 1, stock: 5, cost: 1, price: 2, active: true }), set('products/owed', { name: 'o', stock: 5, cost: 1, owe: 100000 }), set('borrows/b', { dir: 'in', lines: [1], open: true, by: 'x' }),
   set('customers/c', { name: 'c', active: true, by: 'x' }), set('customers/c/accounts/a', { code: '1', description: 'd', total: 0, active: true, by: 'x' }),
   set('sales/s', { total: 5, lines: [1], paid: 0, open: true, by: 'x', byName: 'x', notes: '' }), set('restocks/r', { total: 5, by: 'x' }), set('restocks/linked', { total: 5, by: 'x', supplierId: 'v' }), set('suppliers/v', { name: 'v', active: true, by: 'x' }), set('supplierPayments/y', { amount: 1, wht: 1, cert: '', by: 'x' }),
@@ -52,6 +52,10 @@ const ops = {
   'pay supplier nothing': [u => commit(u, [set(id('supplierPayments'), { amount: 0, wht: 0, by: u })])], 'mark 2307 given': [up('supplierPayments/y', { cert: '~' }), 'supplierPay'], 'rewrite supplier payment': [up('supplierPayments/y', { amount: '*' })],
   'add product': [u => commit(u, [set(id('products'), { name: 'n', price: 1, cost: 1, stock: 0 })]), 'products'],
   'edit product': [up('products/p', { name: '~' }), 'products'], 'delete product': [up('products/p', { deleteReason: '~' }), 'reverse'],
+  'read store minimum': [u => list(u, 'meta/pricing'), 'analytics'], 'set store minimum': [u => commit(u, [set('meta/pricing', { minUp: 12, by: u })]), 'price'],
+  'store minimum too high': [u => commit(u, [set('meta/pricing', { minUp: 1001, by: u })])], 'store minimum below zero': [u => commit(u, [set('meta/pricing', { minUp: -1, by: u })])], 'store minimum as text': [u => commit(u, [set('meta/pricing', { minUp: '12', by: u })])],
+  'store minimum under another name': [u => commit(u, [set('meta/pricing', { minUp: 12, by: 'x' })])], 'set item minimum': [up('products/p', { minUp: '*' }), 'price'],
+  'special order tag': [up('products/p', { special: '~' }), 'products'],
   'change price': [up('products/p', { price: '*' }), 'price', 'reverse'], 'change cost': [up('products/p', { cost: '*' }), 'cost', 'restock', 'reverse'],
   'restock base price': [up('products/p', { stock: '*', cost: '*', base: '*' }), 'restock', 'reverse'], 'price updated chip': [up('products/p', { price: '*', priceWas: '*', priceAt: '~' }), 'price', 'reverse'],
   'change stock': [up('products/p', { stock: '*' }), 'sales', 'restock', 'count', 'saleAdmin', 'reverse'],

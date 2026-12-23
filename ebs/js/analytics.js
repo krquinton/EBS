@@ -12,7 +12,9 @@ async function anlLoad(){
   if(ANL_BUSY)return;ANL_BUSY=true;
   if(ANL?.uid!==me.uid){ANL=anlRead(me.uid);ANL_PREV=ANL.seen}
   if(cur==='analytics')render();
-  try{await anlSync(ANL);ANL_ERR='';ANL.seen=Date.now();anlStore(ANL)}
+  try{await anlSync(ANL);ANL_ERR='';
+    try{const d=await fs.doc('meta/pricing').get({source:'server'});if(d.exists)ANL.minUp=d.data().minUp;else delete ANL.minUp}catch(e){if(e.code==='permission-denied')delete ANL.minUp} // offline keeps the last known minimum, or 10%
+    ANL.seen=Date.now();anlStore(ANL)}
   catch(e){ANL_ERR=e.code==='permission-denied'?tx('Your account cannot read all of this data yet. The Firestore rules may need an update.','Hindi pa mabasa ng account mo ang lahat ng data. Baka kailangang i-update ang Firestore rules.'):tx('Could not get the newest records. Check the internet connection, then press Refresh.','Hindi makuha ang pinakabagong records. Tingnan ang internet, saka pindutin ang I-refresh.')}
   finally{ANL_BUSY=false}
   if(cur==='analytics')render();
@@ -23,6 +25,17 @@ async function anlCheck(id,on){
   const c={on,by:me.uid,byName:me.name,at:TS},bt=fs.batch();bt.set(fs.doc('checks/'+id),c);
   if(await send(bt,on?tx('Marked as checked.','Na-check na.'):tx('Back on the list.','Naibalik sa listahan.'))){ANL.checks[id]={on,byName:me.name,at:Date.now()};anlStore(ANL);if(cur==='analytics')render()}
 }
+// pid '' is the minimum for all items
+async function anlSetMin(pid){
+  const p=P[pid],old=pid?p.minUp??null:anlMinOf(ANL),v=await uiPrompt(pid?tx(`Lowest markup allowed for ${p.name}, in %. Leave blank to use the minimum for all items (${anlMinOf(ANL)}%).`,`Pinakamababang patong ng ${p.name}, sa %. Iwanang blangko para gamitin ang minimum sa lahat (${anlMinOf(ANL)}%).`):tx('Lowest markup allowed for all items, in %. Items with their own minimum do not change.','Pinakamababang patong sa lahat ng paninda, sa %. Hindi magbabago ang may sariling minimum.'),old??'');if(v===null)return;
+  const n=anlPct(v);if(Number.isNaN(n)||(n===null&&!pid))return uiAlert(tx('Enter a number from 0 to 1000.','Maglagay ng numero mula 0 hanggang 1000.'));if(n===old)return;
+  const bt=fs.batch();
+  if(pid)bt.update(fs.doc('products/'+pid),{minUp:n??firebase.firestore.FieldValue.delete()});else bt.set(fs.doc('meta/pricing'),{minUp:n,by:me.uid,byName:me.name,at:TS});
+  aud(bt,'MIN_MARKUP',pid?'products':'meta',pid||'pricing',{minUp:old},{minUp:n});
+  if(await send(bt,tx('Minimum saved.','Na-save ang minimum.'))){
+    if(!pid){ANL.minUp=n;anlStore(ANL)}else if(P[pid]){if(n===null)delete P[pid].minUp;else P[pid].minUp=n} // offline, the product listener comes after this
+    if(cur==='analytics')render()}
+}
 const anlRead1=b=>{b.closest('.card').querySelector('.read').textContent=b.dataset.read};
 
 /* pieces */
@@ -31,6 +44,9 @@ const anlTable=(h,rows,none)=>rows.length?`<div class="w"><table><thead><tr>${h.
 const anlBar=(l,v,mx)=>`<div class="hbar"><span>${l}</span><div><i style="width:${mx?Math.max(0,v/mx*100):0}%"></i></div><b>${anlPeso(v)}</b></div>`;
 const anlSeg=(k,label,opts)=>`<div class="seg" role="group" aria-label="${label}">${opts.map(([v,l])=>`<button type="button" data-anl="${k}:${esc(v)}" aria-pressed="${String(ANLV[k])===String(v)}" onclick="anlSet('${k}',${typeof v==='number'?v:`'${esc(v)}'`})">${l}</button>`).join('')}</div>`;
 const anlChart=(vals,labels,texts)=>{const mx=Math.max(1,...vals),n=vals.length-1;return `<p class="read" aria-live="polite">${texts[n]}</p><div class="bars">${vals.map((v,i)=>`<button type="button" class="${i===n?'now':''}" data-read="${texts[i]}" aria-label="${texts[i]}" onclick="anlRead1(this)" onmouseenter="anlRead1(this)" onfocus="anlRead1(this)"><i style="height:${Math.max(0,v/mx*100)}%"></i></button>`).join('')}</div><div class="axis" aria-hidden="true">${labels.map(l=>`<span>${l}</span>`).join('')}</div>`};
+
+const anlPc=v=>+v.toFixed(2)+'%';
+const anlMinBtn=(pid,name)=>can('price')?` <button type="button" onclick="anlSetMin('${esc(pid)}')" aria-label="${tx('Change minimum','Baguhin ang minimum')}: ${esc(name)}">${tx('Change','Baguhin')}</button>`:'';
 
 /* problems in words: [title, what happened, why it matters, what to do, tab with details] */
 const ANL_ISSUE={
@@ -58,13 +74,18 @@ const ANL_ISSUE={
   anlSome(i.items.map(l=>tx(`${esc(l.by)} sold ${l.qty} ${esc(l.name)} at ${peso(l.price)}; we paid ${peso(l.cost)}`,`Nagbenta si ${esc(l.by)} ng ${l.qty} ${esc(l.name)} sa ${peso(l.price)}; ${peso(l.cost)} ang puhunan`)))+'.',
   tx(`We lost ${anlPeso(i.amount)} on ${n===1?'this':'these'}.`,`Lugi tayo ng ${anlPeso(i.amount)} dito.`),
   tx('Raise the selling price, or ask who approved the discount. Check that the recorded cost is right.','Taasan ang presyo, o itanong kung sino ang pumayag sa tawad. Tingnan din kung tama ang nakalistang puhunan.'),'sales']},
+ thin(i){const n=i.items.length;return [
+  tx(`${n} ${n===1?'price is':'prices are'} too low`,`${n} presyo ang masyadong mababa ang patong`),
+  anlSome(i.items.map(p=>tx(`${esc(p.name)}: supplier price ${peso(p.base)}, our price ${peso(p.price)}, raise to at least ${peso(p.floor)}`,`${esc(p.name)}: ${peso(p.base)} sa supplier, ${peso(p.price)} ang presyo natin, itaas sa ${peso(p.floor)} o higit pa`)))+'.',
+  tx('At the latest supplier price, the markup is below the minimum, so each sale earns too little.','Sa huling presyo ng supplier, kulang sa minimum ang patong, kaya maliit ang kita sa bawat benta.'),
+  tx('Raise these prices, or set a lower minimum for items that always have a thin markup.','Itaas ang presyo, o babaan ang minimum ng panindang talagang manipis ang patong.'),'sales']},
  late(i){const n=i.items.length,w=esc(i.who);return [
   tx(`${n} ${n===1?'sale':'sales'} by ${w} ${n===1?'was':'were'} saved on a later day`,`${n} benta ni ${w} ang na-save nang mas huli sa petsa nito`),
   anlSome(i.items.map(s=>tx(`${anlDay(s.date)} sale of ${anlPeso(s.total)}, saved ${anlWhen(s.at)}`,`Benta noong ${anlDay(s.date)} na ${anlPeso(s.total)}, na-save ${anlWhen(s.at)}`)))+'.',
   tx('Late entries make that day\'s cash and stock hard to check. It can also happen when the store had no internet.','Mahirap i-check ang cash at paninda ng araw na iyon. Puwede ring mangyari ito kapag walang internet ang tindahan.'),
   tx('Ask staff to record each sale while the customer is there.','Sabihan ang staff na ilista ang benta habang nandoon pa ang customer.'),'staff']}
 };
-const ANL_FINE={cancel:()=>tx('No sale was cancelled or deleted in the last 7 days','Walang kinansela o binurang benta sa huling 7 araw'),debt:()=>tx('No customer with debt over 30 days took new credit','Walang umutang ulit na may utang nang higit 30 araw'),low:()=>tx('No selling item will run out within a week','Walang mabentang paninda na mauubos sa loob ng isang linggo'),count:()=>tx('No stock count was lowered by hand','Walang bilang na binawasan nang mano-mano'),under:()=>tx('Nothing was sold for less than we paid','Walang naibenta nang mas mura sa puhunan'),late:()=>tx('Every sale was saved on its own day','Na-save ang lahat ng benta sa mismong araw')};
+const ANL_FINE={cancel:()=>tx('No sale was cancelled or deleted in the last 7 days','Walang kinansela o binurang benta sa huling 7 araw'),debt:()=>tx('No customer with debt over 30 days took new credit','Walang umutang ulit na may utang nang higit 30 araw'),low:()=>tx('No selling item will run out within a week','Walang mabentang paninda na mauubos sa loob ng isang linggo'),count:()=>tx('No stock count was lowered by hand','Walang bilang na binawasan nang mano-mano'),under:()=>tx('Nothing was sold for less than we paid','Walang naibenta nang mas mura sa puhunan'),thin:()=>tx('Every price meets its minimum markup','Abot sa minimum ang patong ng lahat ng presyo'),late:()=>tx('Every sale was saved on its own day','Na-save ang lahat ng benta sa mismong araw')};
 const ANL_ACT={
  SALE_VOID:l=>tx(`Cancelled sale DR ${l.before?.dr||'—'}, ${anlPeso(l.before?.total||0)}`,`Kinansela ang bentang DR ${l.before?.dr||'—'}, ${anlPeso(l.before?.total||0)}`),
  SALE_DELETE:l=>tx(`Deleted a sale, ${anlPeso(ANL.sales[l.eid]?.total||0)}`,`Binura ang isang benta, ${anlPeso(ANL.sales[l.eid]?.total||0)}`),
@@ -72,6 +93,7 @@ const ANL_ACT={
  STOCK_COUNT:l=>l.after?.stock===undefined?tx('Saved a stock count','Nag-save ng bilang ng paninda'):tx(`Counted ${P[l.eid]?.name||'an item'}: ${l.before?.stock} to ${l.after.stock}`,`Binilang ang ${P[l.eid]?.name||'paninda'}: ${l.before?.stock} naging ${l.after.stock}`),
  PRICE_CHANGE:l=>tx(`Changed the price of ${P[l.eid]?.name||'an item'}: ${peso(l.before?.price||0)} to ${peso(l.after?.price||0)}`,`Binago ang presyo ng ${P[l.eid]?.name||'paninda'}: ${peso(l.before?.price||0)} naging ${peso(l.after?.price||0)}`),
  COST_ADJUST:l=>tx(`Changed the cost of ${P[l.eid]?.name||'an item'}: ${peso(l.before?.cost||0)} to ${peso(l.after?.cost||0)}`,`Binago ang puhunan ng ${P[l.eid]?.name||'paninda'}: ${peso(l.before?.cost||0)} naging ${peso(l.after?.cost||0)}`),
+ MIN_MARKUP:l=>{const v=x=>x?.minUp==null?tx('the minimum for all items','minimum sa lahat'):x.minUp+'%',w=l.entity==='meta'?tx('all items','lahat ng paninda'):P[l.eid]?.name||tx('an item','paninda');return tx(`Changed the minimum markup of ${w}: ${v(l.before)} to ${v(l.after)}`,`Binago ang minimum na patong ng ${w}: ${v(l.before)} naging ${v(l.after)}`)},
  RECONCILE:l=>tx(`Matched ${P[l.eid]?.name||'an item'} to the stock ledger: ${l.before?.stock} to ${l.after?.stock}`,`Itinugma sa stock ledger ang ${P[l.eid]?.name||'paninda'}: ${l.before?.stock} naging ${l.after?.stock}`),
  PRODUCT_EDIT:l=>tx(`Edited ${P[l.eid]?.name||'an item'}`,`Binago ang detalye ng ${P[l.eid]?.name||'paninda'}`),PRODUCT_DELETE:l=>tx(`Removed ${P[l.eid]?.name||'an item'} from the product list`,`Inalis sa listahan ang ${P[l.eid]?.name||'paninda'}`),PRODUCT_IMPORT:l=>tx(`Imported ${l.after?.count||0} products`,`Nag-import ng ${l.after?.count||0} paninda`),
  RESTOCK_REVERSE:()=>tx('Cancelled a delivery record','Kinansela ang isang record ng delivery'),CONFLICT_RESOLVE:()=>tx('Settled a record that did not save','Inayos ang isang record na hindi na-save'),
@@ -104,14 +126,19 @@ const ANL_VIEW={
   ${fine.length?`<div class="card"><h3>${tx('Checked, no problem','Na-check, walang problema')}</h3><ul class="good">${fine.map(k=>`<li><span class="tag ok">OK</span>${ANL_FINE[k]()}</li>`).join('')}</ul></div>`:''}`},
 
  sales(r){
-  const n=ANLV.days,from=anlAdd(r.day,1-n),S=anlTotals(ANL,from,r.day),B=r.span>=2*n?anlTotals(ANL,anlAdd(from,-n),anlAdd(from,-1)):null,ch=B?.sold>0?Math.round((S.sold/B.sold-1)*100):null;
+  const n=ANLV.days,from=anlAdd(r.day,1-n),S=anlTotals(ANL,from,r.day),K=anlMarkup(ANL,P,from,r.day),B=r.span>=2*n?anlTotals(ANL,anlAdd(from,-n),anlAdd(from,-1)):null,ch=B?.sold>0?Math.round((S.sold/B.sold-1)*100):null;
   const days=[...Array(n)].map((_,i)=>{const d=anlAdd(from,i);return [d,anlTotals(ANL,d,d)]}),mx=Math.max(S.Cash,S.Check,S.Charge);
   return `<div class="card"><div class="page-head"><h3>${tx('How much did we make?','Magkano ang kinita natin?')}</h3>${anlSeg('days',tx('Period','Panahon'),[[7,tx('Last 7 days','Huling 7 araw')],[30,tx('Last 30 days','Huling 30 araw')]])}</div><div class="nums">
   ${anlNum(tx('Total sold','Kabuuang benta'),anlPeso(S.sold),ch===null?'':ch===0?tx(`Same as the ${n} days before`,`Kapareho ng nakaraang ${n} araw`):tx(`${Math.abs(ch)}% ${ch<0?'less':'more'} than the ${n} days before`,`${Math.abs(ch)}% na mas ${ch<0?'mababa':'mataas'} sa nakaraang ${n} araw`))}
-  ${anlNum(tx('What we paid for those items','Puhunan sa mga nabenta'),anlPeso(S.cost))}${anlNum(tx('What we earned','Kita'),anlPeso(S.earned),tx('Before rent, pay, and electricity','Hindi pa bawas ang upa, sahod, at kuryente'))}${S.sold>0?anlNum(tx('Earned from every ₱100 sold','Kita sa bawat ₱100 na benta'),anlPeso(S.earned/S.sold*1e4)):''}</div>
+  ${anlNum(tx('What we paid for those items','Puhunan sa mga nabenta'),anlPeso(S.cost))}${anlNum(tx('What we earned','Kita'),anlPeso(S.earned),tx('Before rent, pay, and electricity','Hindi pa bawas ang upa, sahod, at kuryente'))}${S.sold>0?anlNum(tx('Earned from every ₱100 sold','Kita sa bawat ₱100 na benta'),anlPeso(S.earned/S.sold*1e4)):''}${K.pct===null?'':anlNum(tx('Average markup','Average na patong'),anlPc(K.pct),tx('Added on top of what we paid','Ipinatong sa puhunan'))}</div>
   ${anlChart(days.map(([,t])=>t.sold),days.map(([d],i)=>n===7?anlDay(d,{weekday:'short'}):i%7===0?anlDay(d):''),days.map(([d,t])=>`${anlDay(d,{weekday:'short',month:'short',day:'numeric'})}: ${t.n?tx(`${anlPeso(t.sold)} sold, ${anlPeso(t.earned)} earned`,`${anlPeso(t.sold)} benta, ${anlPeso(t.earned)} kita`):tx('no sales','walang benta')}`))}</div>
   <div class="card"><h3>${tx('How customers paid','Paano nagbayad ang customer')}</h3><p class="mute">${tx('Before returns.','Hindi pa bawas ang mga ibinalik.')}</p>${anlBar('Cash',S.Cash,mx)}${anlBar(tx('On credit','Utang'),S.Charge,mx)}${anlBar(tx('Check','Tseke'),S.Check,mx)}</div>
-  <div class="card"><h3>${tx('Items that earned the most','Panindang pinakamalaki ang kita')}</h3><p class="mute">${tx('Try not to run out of these. Returns are not subtracted.','Huwag sanang maubusan ng mga ito. Hindi bawas ang mga ibinalik.')}</p>${anlTable([[tx('Item','Paninda')],[tx('Sold','Nabenta'),1],[tx('Earned','Kita'),1]],anlTop(ANL,from,r.day).map(x=>[esc(x.name),x.qty,anlPeso(x.earned)]),tx('No sales in this period.','Walang benta sa panahong ito.'))}</div>`},
+  <div class="card"><h3>${tx('Items that earned the most','Panindang pinakamalaki ang kita')}</h3><p class="mute">${tx('Try not to run out of these. Returns are not subtracted.','Huwag sanang maubusan ng mga ito. Hindi bawas ang mga ibinalik.')}</p>${anlTable([[tx('Item','Paninda')],[tx('Sold','Nabenta'),1],[tx('Earned','Kita'),1]],anlTop(ANL,from,r.day).map(x=>[esc(x.name),x.qty,anlPeso(x.earned)]),tx('No sales in this period.','Walang benta sa panahong ito.'))}</div>
+  <div class="card"><h3>${tx('Are our prices high enough?','Sapat ba ang patong natin?')}</h3><p class="mute">${tx('Based on actual sales, discounts included. Furthest below the minimum first. Returns are not subtracted.','Batay sa totoong benta, kasama ang tawad. Una ang pinakamalayo sa minimum. Hindi bawas ang mga ibinalik.')}</p>
+  <p class="set">${tx('Minimum for all items','Minimum sa lahat ng paninda')}: <b>${anlPc(anlMinOf(ANL))}</b>${anlMinBtn('',tx('all items','lahat ng paninda'))}</p>
+  ${anlTable([[tx('Item','Paninda')],[tx('Markup','Patong'),1],[tx('We paid','Puhunan'),1],[tx('Sold for','Benta'),1],['Minimum',1]],K.rows.slice(0,50).map(x=>[esc(x.name)+(x.low?` <span class="tag no">${tx('Low','Mababa')}</span>`:''),`<b>${anlPc(x.pct)}</b><small class="sub">${peso(x.price-x.cost)}</small>`,peso(x.cost),peso(x.price),`<span class="min">${anlPc(x.min)}${x.own?` <span class="mute">(${tx('own','sarili')})</span>`:''}${P[x.id]?anlMinBtn(x.id,x.name):''}</span>`]),tx('No sales in this period.','Walang benta sa panahong ito.'))}
+  ${K.rows.length>50?`<p class="mute">${tx(`Showing 50 of ${K.rows.length}.`,`Ipinapakita ang 50 sa ${K.rows.length}.`)}</p>`:''}${K.noCost.length?`<p class="mute">${tx('Not in the average because no cost is recorded','Hindi kasama sa average dahil walang nakalistang puhunan')}: ${K.noCost.map(esc).join(', ')}.</p>`:''}</div>
+  ${r.thin.length?`<div class="card"><h3>${tx('Prices to raise','Mga presyong dapat itaas')}</h3><p class="mute">${tx('Compares our price today with the latest supplier price. Items nobody bought are included.','Presyo natin ngayon kumpara sa huling presyo ng supplier. Kasama ang mga hindi pa nabibili.')}</p>${anlTable([[tx('Item','Paninda')],[tx('Raise to at least','Itaas sa'),1],[tx('Our price','Presyo natin'),1],[tx('Supplier price','Presyo ng supplier'),1],['Minimum',1]],r.thin.map(p=>[esc(p.name),`<b>${peso(p.floor)}</b>`,peso(p.price),peso(p.base),`<span class="min">${anlPc(p.min)}${P[p.id].minUp==null?'':` <span class="mute">(${tx('own','sarili')})</span>`}${anlMinBtn(p.id,p.name)}</span>`]),'')}</div>`:''}`},
 
  owe(r){
   const lab=[tx('0 to 7 days','0 hanggang 7 araw'),tx('8 to 30 days','8 hanggang 30 araw'),tx('31 to 60 days','31 hanggang 60 araw'),tx('Over 60 days','Higit 60 araw')],mx=Math.max(...r.aged),give=ids().filter(i=>P[i].owe>0);

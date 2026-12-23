@@ -2,7 +2,7 @@
 import assert from 'assert';
 import { readFileSync } from 'fs';
 const src = f => readFileSync(new URL('../ebs/js/' + f, import.meta.url), 'utf8');
-const trail = src('customer-trail.js'), helpers = trail.slice(trail.indexOf('const saleBalance='), trail.indexOf('const niceDate='));
+const trail = src('customer-trail.js'), helpers = trail.slice(trail.indexOf('const saleBalance='), trail.indexOf('const niceDate=')), core = src('core.js'), prices = core.slice(core.indexOf('const basePrice='), core.indexOf('const PRICE_CHIP_DAYS'));
 
 // A fake Firestore that filters like the real one and counts the records read.
 let reads = 0, fail = false; const db = { sales: {}, payments: {}, returns: {}, auditLogs: {}, restocks: {}, checks: {} };
@@ -12,7 +12,7 @@ const C = n => ({ where: (f, op, x) => ({ get: async () => {
   const hit = Object.entries(db[n]).filter(([id, d]) => { const v = f === '__id' ? id : val(d[f]); return op === 'in' ? x.includes(v) : op === '==' ? v === x : v >= val(x) }); reads += hit.length;
   return hit.map(([id, d]) => ({ id, data: () => ({ ...d }) })) } }) });
 const env = { C, firebase: { firestore: { FieldPath: { documentId: () => '__id' } } }, localStorage: {} };
-const { anlSync, anlCalc, anlTotals, anlEmpty, anlTop } = new Function(...Object.keys(env), helpers + src('analytics-data.js') + ';return {anlSync,anlCalc,anlTotals,anlEmpty,anlTop}')(...Object.values(env));
+const { anlSync, anlCalc, anlTotals, anlEmpty, anlTop, anlMinOf, anlLow, anlFloor, anlPct, anlMarkup } = new Function(...Object.keys(env), helpers + prices + src('analytics-data.js') + ';return {anlSync,anlCalc,anlTotals,anlEmpty,anlTop,anlMinOf,anlLow,anlFloor,anlPct,anlMarkup}')(...Object.values(env));
 
 const at = s => { const ms = Date.parse(s + '+08:00'); return { toMillis: () => ms } }, now = Date.parse('2026-12-22T14:40:00+08:00');
 const line = (pid, qty, price, cost) => ({ pid, name: pid, qty, price, cost });
@@ -41,6 +41,7 @@ assert.equal(anlTotals(A, '2026-12-18', '2026-12-18').sold, 0); // cancelled sal
 assert.deepEqual([r.owes.length, r.owes[0].owed, r.owes[0].oldest, r.owes[0].lastPay], [1, 4300, 112, '2026-12-22']); assert.deepEqual(r.aged, [300, 0, 0, 4000]);
 // nail: 10+20+5+3+1 sold - 2 returned = 37 in 30 days, 4 left
 assert.deepEqual(r.soon.map(p => [p.id, p.days, p.order]), [['nail', 3, Math.ceil(37 / 30 * 14 - 4)]]); assert.equal(r.lost, 120);
+assert.equal(anlCalc(A, { ...P, nail: { ...P.nail, special: true } }, now).soon.length, 0); // a special order is not reordered
 assert.deepEqual(r.slow.map(p => p.name), ['slow', 'bit']);
 const { old, ...newer } = A.sales, young = anlCalc({ ...A, sales: newer }, P, now); assert.equal(young.span, 54); assert.equal(young.slow.length, 0); // too early to say an item is not selling
 const rule = (x, k) => x.issues.filter(i => i.rule === k), kinds = x => x.issues.map(i => i.rule).sort().join();
@@ -60,4 +61,26 @@ assert.equal(rule(r, 'low')[0].check.byName, 'Carla'); assert.equal(rule(r, 'can
 // a failed sync changes nothing
 db.sales.x = sale('2026-12-22', 'Cash', [line('nail', 1, 100, 60)], { at: at('2026-12-22T15:30:00') }); const before = JSON.stringify(A); fail = true;
 await assert.rejects(anlSync(A, later)); assert.equal(JSON.stringify(A), before); fail = false; await anlSync(A, later); assert.ok(A.sales.x);
+// markup
+const M = { sales: {
+  a: sale('2026-12-20', 'Cash', [line('nail', 1, 150, 100), line('cement', 10, 104, 100)]), b: sale('2026-12-21', 'Charge', [line('nail', 3, 110, 100), line('pipe', 1, 105, 100)]),
+  c: sale('2026-12-21', 'Cash', [line('pipe', 1, 500, 0), line('glue', 1, 90, 0)]), d: sale('2026-12-21', 'Lost', [line('nail', 9, 0, 100)]), e: sale('2026-12-21', 'Cash', [line('nail', 9, 1, 100)], { rev: { by: 'x' } }), f: sale('2026-11-01', 'Cash', [line('nail', 9, 1, 100)]) } };
+const MP = { nail: { name: 'Nail' }, cement: { name: 'Cement', minUp: 3 }, pipe: { name: 'Pipe' }, glue: { name: 'Glue' } };
+const m = anlMarkup(M, MP, '2026-12-16', '2026-12-22'), row = id => m.rows.find(x => x.id === id);
+assert.deepEqual(m.rows.map(x => [x.id, x.low, x.own]), [['pipe', true, false], ['cement', false, true], ['nail', false, false]]);
+assert.deepEqual([row('nail').cost, row('nail').price, row('nail').pct], [100, 120, 20]); // 150 + 3 x 110 over 4, not the average of 50% and 10%
+assert.equal(m.pct, (480 + 1040 + 105 - 1500) / 1500 * 100); assert.deepEqual(m.noCost, ['Glue', 'Pipe']);
+assert.equal(anlMarkup({ sales: {} }, MP, '2026-12-16', '2026-12-22').pct, null);
+assert.deepEqual([anlMinOf({}, {}), anlMinOf({ minUp: 0 }, {}), anlMinOf({ minUp: 5 }, { minUp: 0 }), anlMinOf({ minUp: 5 }, undefined)], [10, 0, 0, 5]);
+assert.deepEqual([anlLow(110, 100, 10), anlLow(109, 100, 10), anlFloor(333, 10), anlLow(anlFloor(333, 10), 333, 10), anlFloor(100, 10)], [false, true, 367, false, 110]);
+assert.deepEqual([anlPct(' 10% '), anlPct('7.5'), anlPct('0'), anlPct(' '), anlPct('abc'), anlPct('-5'), anlPct('1001'), anlPct('%')], [10, 7.5, 0, null, NaN, NaN, NaN, NaN]);
+// current prices: latest supplier price counts, not the average cost; no price, no cost and inactive items are skipped
+const TP = { up: { name: 'up', price: 11500, cost: 10000, base: 11000 }, fine: { name: 'fine', price: 11000, cost: 10000 }, own: { name: 'own', price: 10400, cost: 10000, minUp: 3 }, free: { name: 'free', price: 0, cost: 100 }, nocost: { name: 'nocost', price: 100, cost: 0 }, gone: { name: 'gone', price: 1, cost: 100, active: false }, once: { name: 'once', price: 1, cost: 100, base: 100, stock: 0, special: true } }; // once: a finished special order
+const E = anlEmpty('boss'), t1 = anlCalc(E, TP, now);
+assert.deepEqual(t1.thin, [{ id: 'up', name: 'up', price: 11500, base: 11000, min: 10, floor: 12100 }]);
+assert.ok(rule(t1, 'thin')[0].id.startsWith('money_'));
+assert.notEqual(rule(anlCalc(E, { ...TP, up: { ...TP.up, base: 11200 } }, now), 'thin')[0].id, rule(t1, 'thin')[0].id); // a new supplier price brings a checked warning back
+assert.notEqual(rule(anlCalc(E, { ...TP, up: { ...TP.up, price: 11400 } }, now), 'thin')[0].id, rule(t1, 'thin')[0].id); // so does a new price
+assert.deepEqual(anlCalc(E, { ...TP, worse: { name: 'worse', price: 10100, cost: 10000 } }, now).thin.map(p => p.id), ['worse', 'up']);
+assert.equal(rule(anlCalc({ ...E, minUp: 0 }, TP, now), 'thin').length, 0);
 console.log('analytics checks passed');

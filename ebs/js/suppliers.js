@@ -64,9 +64,9 @@ function supplierView(s){
   <div class="section-head"><h3>BIR Form 2307 (we give this to the supplier)</h3></div>
   <div class="card w"><table><thead><tr><th>Quarter<th class="r">Amount without VAT<th class="r">Tax withheld<th>Give on or before<th>Status<th>Actions</tr></thead><tbody>${Object.keys(quarters).sort().reverse().map(q=>{const list=quarters[q],left=list.filter(p=>!p.cert);return`<tr><td>${q.replace('-',' ')}<td class="r">${peso(sumOf(list,p=>p.base||0))}<td class="r">${peso(sumOf(list,p=>p.wht))}<td>${niceDate(certDue(q))}<td>${left.length?`<span class="tag ${certDue(q)<today()?'no':'lo'}">${certDue(q)<today()?'Late':'Not given yet'}</span>`:`<span class="tag ok">Given ${niceDate(list.map(p=>p.cert).sort().pop())}</span>`}<td>${left.length?`<button onclick="giveCert('${q}')">Mark as given</button>`:''}</tr>`}).join('')||none(6,'No tax withheld yet.')}</tbody></table></div>`:''}`;
 }
-function deliveryView(r){
+function deliveryView(r,actions=payActions(r),from=''){
   const row=(a,b)=>`<tr><th colspan="3" class="r">${a}<th class="r">${peso(b)}</tr>`;
-  return trailHead(r.ref?'Invoice '+r.ref:'Delivery',[niceDate(r.date),r.due&&'due '+niceDate(r.due),r.byName&&'received by '+r.byName,r.notes].filter(Boolean).join(', '),payActions(r))+`<p>${payStatus(r)}</p>
+  return trailHead(r.ref?'Invoice '+r.ref:'Delivery',[from,niceDate(r.date),r.due&&'due '+niceDate(r.due),r.byName&&'received by '+r.byName,r.notes].filter(Boolean).join(', '),actions)+`<p>${payStatus(r)}</p>
   <div class="card w"><table><thead><tr><th>Item<th class="r">Quantity<th class="r">Unit cost<th class="r">Line total</tr></thead><tbody>${(r.lines||[]).map(l=>`<tr><td>${esc(l.name||P[l.pid]?.name||'Item')}<td class="r">${l.qty||0}<td class="r">${peso(l.cost||0)}<td class="r">${peso((l.qty||0)*(l.cost||0))}</tr>`).join('')||'<tr><td colspan="4" class="empty">No item details found.</td></tr>'}</tbody><tfoot>${r.other?row('Other charges',r.other):''}${r.delivery?row('Delivery',r.delivery):''}${row('Total',r.total||0)}${r.open===undefined?'':row('Paid, with tax withheld',r.paid||0)+row('Balance',isUnpaid(r)?saleBalance(r):0)}</tfoot></table></div>`;
 }
 
