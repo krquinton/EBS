@@ -126,7 +126,7 @@ service cloud.firestore {
     // A customer's check is created with the payment, and only the bank permission says that it cleared.
     match /bankEntries/{id} {
       function e() { return request.resource.data; }
-      allow read: if can('bank') || (can('saleAdmin') && resource.data.kind == 'customer');
+      allow read: if can('bank') || (can('saleAdmin') && (resource == null || resource.data.kind == 'customer'));
       allow create: if can('bank') && mine() && e().bank in ['rcbc','mbtc'] && e().amt is number
         && ((e().kind == 'check' && int(e().no) > 0 && id == e().bank + '_' + string(int(e().no))) || e().kind in ['deposit','withdraw','interest','charge']);
       allow create: if can('sales') && mine() && e().kind == 'customer' && e().bank in ['','rcbc','mbtc'] && e().open == true && e().void == false && e().amt is number && e().amt > 0;

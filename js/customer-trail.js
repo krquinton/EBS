@@ -40,7 +40,7 @@ function trailCustomerView(c){
   <div class="section-head"><h3>Accounts</h3>${can('customers')?`<button onclick="openAddAccount()">+ Add account</button>`:''}</div>
   <div class="card w"><table><thead><tr><th>Code<th>Account name<th class="r">Total<th class="r">Balance<th>Actions</tr></thead><tbody>${list.map(a=>{const own=sales.filter(s=>trailBelongs(s,a)&&!s.rev);return`<tr><td>${esc(a.code||'—')}<td>${esc(a.description||'—')}<td class="r">${peso(sumOf(own,s=>Math.max(0,(s.total||0)-(s.adj||0))))}<td class="r">${peso(sumOf(own.filter(isOwed),saleBalance))}<td><button onclick="trailTo('${c.id}','${a.id}')">View transactions</button> ${can('customers')?`<button onclick="editAccount('${a.id}')">Edit</button> `:''}${can('archive')?`<button onclick="deleteAccount('${a.id}')">Archive</button>`:''}</tr>`}).join('')||none(5,'No accounts yet.')}</tbody></table></div>
   <div class="section-head"><h3>Payments</h3></div>
-  <div class="card w"><table><thead><tr><th>Date<th>DR<th>Account<th>Method<th>Reference<th class="r">Amount<th>Recorded by</tr></thead><tbody>${payments.map(p=>`<tr><td>${niceDate(p.date)}<td>${esc(drOf(p)?.dr||'—')}<td>${esc(p.account||drOf(p)?.account||'—')}<td>${esc(p.method||'—')}<td>${esc(p.ref||'—')}<td class="r">${peso(p.amount||0)}<td>${esc(p.byName||'—')}</tr>`).join('')||none(7,'No payments yet.')}</tbody></table></div>`;
+  <div class="card w"><table><thead><tr><th>Date<th>DR<th>Account<th>Method<th>Reference<th class="r">Amount<th>Recorded by</tr></thead><tbody>${payments.map(p=>`<tr><td>${niceDate(p.date)}<td>${esc(drOf(p)?.dr||'—')}<td>${esc(p.account||drOf(p)?.account||'—')}<td>${esc(p.method||'—')}<td>${esc(p.ref||'—')}${p.cancelled?' <span class="tag no">Cancelled</span>':''}<td class="r">${peso(p.amount||0)}<td>${esc(p.byName||'—')}</tr>`).join('')||none(7,'No payments yet.')}</tbody></table></div>`;
 }
 function trailAccountView(c,a){
   const rows=TRAIL.sales.filter(s=>trailBelongs(s,a));
@@ -83,19 +83,27 @@ function payFromTrail(aid){
   const a=TRAIL.accounts.find(x=>x.id===aid),list=TRAIL.sales.filter(s=>isOwed(s)&&(!a||trailBelongs(s,a)));
   if(TRAIL.loading)return;if(!list.length)return uiAlert('There are no unpaid charge transactions here.');openPay(list,TRAIL);
 }
-const pay=id=>{const s=D.find(x=>x.id===id);if(s)openPay([s],null)};
-function openPay(list,trail){
-  PAY={list,trail};
-  openAdd('Record payment',`<label class="wide">Transaction<select id="py_sale" onchange="payBalance()">${list.map(s=>`<option value="${esc(s.id)}">${esc(`DR ${s.dr||'(none)'}, ${niceDate(s.date)}, balance ${peso(saleBalance(s))}`)}</option>`).join('')}</select></label><label>Amount ₱<input id="py_amt" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Payment date<input id="py_date" type="date" value="${today()}" required></label><label>Method<select id="py_method">${['Cash','Check','Bank','GCash'].map(m=>`<option>${m}</option>`).join('')}</select></label><label>Reference or OR number (optional)<input id="py_ref"></label>`,'savePay');
+const samePayer=(a,b)=>a.customerId&&b.customerId?a.customerId===b.customerId:(a.customer||'').trim().toLowerCase()===(b.customer||'').trim().toLowerCase();
+const pay=id=>{const s=D.find(x=>x.id===id);if(s)openPay(D.filter(x=>isOwed(x)&&samePayer(x,s)),null,[id])}; // Receivables already holds every unpaid sale
+// One payment can cover several sales, the oldest first. picked = the ids ticked at first
+function openPay(list,trail,picked){
+  list=[...list].sort(oldestFirst);picked??=[list[0].id];PAY={list,trail};
+  openAdd('Record payment, '+esc(list[0].customer),`<label>Method<select id="py_method" onchange="payKind(this.value)">${['Cash','Check','Bank','GCash'].map(m=>`<option>${m}</option>`).join('')}</select></label><label>Payment date<input id="py_date" type="date" value="${today()}" required></label><div class="pick" id="py_list" role="group" aria-label="Transactions paid">${list.map(s=>`<label><input type="checkbox" value="${esc(s.id)}"${picked.includes(s.id)?' checked':''} onchange="payBalance()"><span><b>DR ${esc(s.dr||'(none)')}</b><small class="sub">${niceDate(s.date)}${s.account?', '+esc(s.account):''}</small></span><b>${peso(saleBalance(s))}</b></label>`).join('')}</div><label>Amount ₱<input id="py_amt" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label id="py_r">Reference or OR number (optional)<input id="py_ref"></label><label data-check hidden>Check number<input id="py_no" inputmode="numeric"></label><label data-check hidden>Customer's bank<input id="py_from"></label><label data-check hidden>Date on the check<input id="py_cdate" type="date" value="${today()}"></label><label data-check hidden>Deposit to<select id="py_bank">${Object.entries(BANKS).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}<option value="">Not yet decided</option></select></label><p class="sub wide" data-check hidden>The check appears in Checking Accounts right away. It is added to the balance when it clears.</p>`,'savePay');
   payBalance();$('#py_amt').focus();$('#py_amt').select();
 }
-function payBalance(){const s=PAY.list.find(x=>x.id===$('#py_sale').value);$('#py_amt').value=pe(saleBalance(s));$('#py_amt').max=pe(saleBalance(s))}
+function payKind(m){const c=m==='Check';document.querySelectorAll('.add-form [data-check]').forEach(x=>x.hidden=!c);$('#py_r').hidden=c;$('#py_no').required=$('#py_cdate').required=c}
+function payBalance(){const n=sumOf(ticked('#py_list',PAY.list),saleBalance);$('#py_amt').value=pe(n);$('#py_amt').max=pe(n)}
 async function savePay(){
-  const p=PAY,v=i=>$('#'+i).value.trim(),s=p.list.find(x=>x.id===v('py_sale')),ref=fs.doc('sales/'+s.id),amount=toC(v('py_amt')),bt=fs.batch();
-  const data={sale:s.id,customer:s.customer,account:s.account||'',amount,method:v('py_method'),ref:v('py_ref'),date:v('py_date')||today()};
-  if(p.trail)try{const d=await ref.get();if(d.exists)Object.assign(s,d.data())}catch(_){} // the page may be old: 1 read, so a payment from another device is not missed
-  const balance=isOwed(s)?saleBalance(s):0;
+  const p=PAY,v=i=>$('#'+i).value.trim(),amount=toC(v('py_amt')),method=v('py_method'),check=method==='Check',date=v('py_date')||today(),bt=fs.batch();let list=ticked('#py_list',p.list);
+  if(!list.length)return uiAlert('Tick at least one transaction.');if(check&&!v('py_no'))return uiAlert('Type the check number.');if(check&&!v('py_cdate'))return uiAlert('Type the date on the check.');
+  if(p.trail)await Promise.all(list.map(async s=>{try{const d=await fs.doc('sales/'+s.id).get();if(d.exists)Object.assign(s,d.data())}catch(_){}})); // the page may be old: 1 read each, so a payment from another device is not missed
+  list=list.filter(isOwed);const balance=sumOf(list,saleBalance);
   if(!(amount>0)||amount>balance)return uiAlert(balance?`Enter an amount from ₱0.01 to ${peso(balance)}.`:'This transaction is already paid or no longer open.');
-  bt.set(nid('payments'),{...data,by:me.uid,byName:me.name,at:TS});bt.update(ref,{paid:inc(amount),open:amount<balance});
-  if(await send(bt,'Payment recorded.')){if(p.trail){s.paid=(s.paid||0)+amount;p.trail.payments.unshift({...data,byName:me.name})}closeM()}
+  const entry=check?nid('bankEntries'):null,ref=check?v('py_no'):v('py_ref'),done=[];
+  for(const [id,cut] of cutsOf(list,amount)){
+    const s=list.find(x=>x.id===id),r=nid('payments'),data={sale:id,customer:s.customer,account:s.account||'',amount:cut,method,ref,date,...(check?{check:entry.id}:{})};
+    bt.set(r,{...data,by:me.uid,byName:me.name,at:TS});bt.update(fs.doc('sales/'+id),{paid:inc(cut),open:cut<saleBalance(s)});done.push({id:r.id,s,cut,data});
+  }
+  if(check)bt.set(entry,{bank:v('py_bank'),date:v('py_cdate'),got:v('py_cdate'),kind:'customer',amt:amount,no:ref,from:v('py_from'),who:list[0].customer,note:'DR '+done.map(x=>x.s.dr||'(none)').join(', '),open:true,void:false,pays:done.map(x=>({id:x.id,doc:x.s.id,amount:x.cut})),exp:'',by:me.uid,byName:me.name,at:TS});
+  if(await send(bt,'Payment recorded.')){if(p.trail)done.forEach(({s,cut,data})=>{s.paid=(s.paid||0)+cut;p.trail.payments.unshift({...data,byName:me.name})});closeM()}
 }

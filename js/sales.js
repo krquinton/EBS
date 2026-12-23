@@ -200,10 +200,16 @@ async function deleteSale(id){
     const made=s.at?.toMillis?new Date(s.at.toMillis()+288e5).toISOString().slice(0,10):today();
     [pays,rets]=await Promise.all([s.paid>0?docs(C('payments').where('sale','==',id)):[],s.lines.some(l=>(s.rtn||{})[l.pid])?docs(C('returns').where('date','>=',made)):[]]);
   }catch(e){return uiAlert('The payments and returns of this sale could not be loaded: '+e.message)}
+  // A check that paid this sale leaves the checking accounts too, unless it cleared or paid other sales.
+  const checks=[...new Set(pays.map(p=>p.check).filter(Boolean))];
+  try{for(const c of checks){const e=(await fs.doc('bankEntries/'+c).get({source:'server'})).data();if(!e)continue;
+    if(!e.open&&!e.void)return uiAlert(`Check ${e.no} for this sale already cleared. Undo Cleared in Checking Accounts first.`);
+    if(e.pays.some(x=>x.doc!==id))return uiAlert(`Check ${e.no} also paid other sales. Mark it as bounced in Checking Accounts first.`)}
+  }catch(e){return uiAlert('The check of this sale could not be loaded: '+e.message)}
   const cash=[...(saleCash(s)?[[s.date,-s.total]]:[]),...pays.filter(p=>p.method==='Cash').map(p=>[p.date,-p.amount]),...rets.filter(r=>(r.mode||s.mode)==='Cash').map(r=>[r.date,r.amount])];
   const free=await cashFree(cash.map(c=>c[0]));if(!free)return;
   const move=cash.filter(([d])=>free.last?d>free.last:d===today()).reduce((n,c)=>n+c[1],0),row=(a,b)=>`<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`,part=(t,list)=>list.length?`<h4>${t}</h4><ul>${list.join('')}</ul>`:'';
-  DEL={s,pays,rets};
+  DEL={s,pays,rets,checks};
   openAdd('Delete this sale?',`<div class="del"><p>DR ${esc(s.dr||'—')}, ${esc(s.customer)}, ${niceDate(s.date)}, ${esc(s.mode)}, <b>${peso(s.total)}</b></p>
   ${part('Goes back to stock',s.lines.filter(l=>l.qty>backQty(s,l.pid)).map(l=>row(l.name,'+'+(l.qty-backQty(s,l.pid)))))}
   ${part('Payments that will be cancelled',pays.map(p=>row(`${niceDate(p.date)}, ${p.method}`,peso(p.amount))))}
@@ -213,10 +219,12 @@ async function deleteSale(id){
   $('#dw').focus();
 }
 async function confirmDelete(){
-  const {s,pays,rets}=DEL,why=$('#dw').value.trim(),ref=fs.doc('sales/'+s.id),date=today();if(!why)return uiAlert('A reason is required.');
+  const {s,pays,rets,checks}=DEL,why=$('#dw').value.trim(),ref=fs.doc('sales/'+s.id),date=today();if(!why)return uiAlert('A reason is required.');
   try{
     await fs.runTransaction(async t=>{ // a payment saved while this window was open must not be left behind
       const now=(await t.get(ref)).data();if(!now||now.deleted||saleSig(now)!==saleSig(s))throw Error(SALE_MOVED);
+      const open=[];for(const c of checks){const e=await t.get(fs.doc('bankEntries/'+c));if(e.exists&&!e.data().void){if(!e.data().open)throw Error(SALE_MOVED);open.push(e.ref)}}
+      open.forEach(r=>t.update(r,{open:false,void:true,why}));
       for(const l of s.lines){const n=l.qty-backQty(s,l.pid);if(n>0){t.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(n)});t.set(nid('movements'),{pid:l.pid,qty:n,type:'SALE_DELETE_ADJUSTMENT',ref:s.id,date,reason:why,cost:l.cost||0,...stamp()})}}
       pays.forEach(p=>t.update(fs.doc('payments/'+p.id),{cancelled:true}));rets.forEach(r=>t.update(fs.doc('returns/'+r.id),{cancelled:true}));
       t.update(ref,{deleted:true,open:false,borrowOpen:false,deletedAt:TS,deletedBy:me.uid});
