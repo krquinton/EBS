@@ -46,10 +46,11 @@ const PERMS=[ // key, label, roles that have it by default
  ['payroll','Employees, payroll, cash advances and saved pay','admin'],
  ['hours','Enter work hours','admin'],
  ['request','Request a cash advance or expense','encoder admin'],
- ['expenses','Approve requests, expenses and closing the day','admin']];
+ ['expenses','Approve requests, expenses and closing the day','admin'],
+ ['bank','Checking accounts and checks','admin']];
 const defaultPerms=role=>Object.fromEntries(PERMS.map(([k,,r])=>[k,role==='superadmin'||r.split(' ').includes(role)]));
 const can=(...keys)=>me.role==='superadmin'||keys.some(k=>me.perms?.[k]===true);
-const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],expenses:['expenses'],employees:['payroll'],users:[],settings:[]};
+const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],expenses:['expenses'],bank:['bank'],employees:['payroll'],users:[],settings:[]};
 const canPage=p=>!PAGE_PERMS[p]||can(...PAGE_PERMS[p]);
 const canSeeSales=()=>can('sales','saleAdmin','reports');
 const stk=i=>P[i]?.stock||0;

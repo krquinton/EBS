@@ -16,8 +16,13 @@ service cloud.firestore {
 
     // Settings > Delete data. The records of past deletes always stay.
     match /{col}/{id} {
-      allow delete: if sup() && col in ['sales','payments','returns','restocks','supplierPayments','borrows','borrowReturns','suppliers','products','priceHistory','stockCounts','movements','expenses','cashRequests','cashDays','employees','employeePay','timesheets','payrolls','cashAdvances','savings','auditLogs','syncConflicts','checks']
+      allow delete: if sup() && col in ['sales','payments','returns','restocks','supplierPayments','borrows','borrowReturns','suppliers','products','priceHistory','stockCounts','movements','expenses','cashRequests','cashDays','employees','employeePay','timesheets','payrolls','cashAdvances','savings','bankEntries','auditLogs','syncConflicts','checks']
         && !(col == 'auditLogs' && resource.data.get('action', '') == 'DATA_DELETE');
+    }
+    // For a payment made by check: that check is void or deleted in the same write.
+    function checkGone() {
+      let entry = /databases/$(db)/documents/bankEntries/$(resource.data.check);
+      return !existsAfter(entry) || getAfter(entry).data.void == true;
     }
     match /{path=**}/accounts/{id} { allow read: if sup(); }
 
@@ -42,6 +47,11 @@ service cloud.firestore {
     match /meta/bills {
       allow read: if can('expenses');
       allow create, update: if can('expenses') && mine() && request.resource.data.list is map;
+    }
+    // Totals and check numbers of the checking accounts.
+    match /meta/banks {
+      allow read: if can('bank');
+      allow create, update: if can('bank') && mine() && request.resource.data.list is map;
     }
     match /requests/{uid} {
       allow read, delete: if sup();
@@ -110,6 +120,19 @@ service cloud.firestore {
         && (sameCash() || (!settled(resource.data) && !settled(request.resource.data)));
       // Payments, returns and borrowed items
       allow update: if can('sales') && changed().hasOnly(['paid','open','ret','borrowOpen','rtn','adj']);
+      allow update: if can('bank') && changed().hasOnly(['paid','open']); // a check that bounced
+    }
+    // Checks, deposits and other entries of the checking accounts. A check's id is its account and number, so a number is used once.
+    // A customer's check is created with the payment, and only the bank permission says that it cleared.
+    match /bankEntries/{id} {
+      function e() { return request.resource.data; }
+      allow read: if can('bank') || (can('saleAdmin') && resource.data.kind == 'customer');
+      allow create: if can('bank') && mine() && e().bank in ['rcbc','mbtc'] && e().amt is number
+        && ((e().kind == 'check' && int(e().no) > 0 && id == e().bank + '_' + string(int(e().no))) || e().kind in ['deposit','withdraw','interest','charge']);
+      allow create: if can('sales') && mine() && e().kind == 'customer' && e().bank in ['','rcbc','mbtc'] && e().open == true && e().void == false && e().amt is number && e().amt > 0;
+      allow update: if can('bank') && changed().hasOnly(['open','void','date','bank','why']);
+      allow update: if can('saleAdmin') && resource.data.kind == 'customer' && resource.data.open == true && e().open == false && e().void == true && changed().hasOnly(['open','void','why']);
+      allow delete: if can('bank') && resource.data.kind != 'customer';
     }
     match /restocks/{id} {
       allow read: if can('restock') || can('reverse') || can('analytics') || can('supplierPay');
@@ -136,6 +159,7 @@ service cloud.firestore {
       allow create: if can('supplierPay') && mine() && request.resource.data.amount is number && request.resource.data.amount >= 0
         && request.resource.data.wht is number && request.resource.data.wht >= 0 && request.resource.data.amount + request.resource.data.wht > 0;
       allow update: if can('supplierPay') && changed().hasOnly(['cert']);
+      allow update: if can('supplierPay') && changed().hasOnly(['cancelled']) && request.resource.data.cancelled == true && checkGone();
     }
     match /priceHistory/{id} {
       allow read: if act();
@@ -152,6 +176,9 @@ service cloud.firestore {
       // Cancelled together with its deleted sale, unless its cash was already counted.
       allow update: if can('saleAdmin') && changed().hasOnly(['cancelled']) && request.resource.data.cancelled == true && getAfter(/databases/$(db)/documents/sales/$(resource.data.sale)).data.deleted == true
         && !(resource.data.get('method', '') == 'Cash' && exists(/databases/$(db)/documents/cashDays/$(resource.data.date))); }
+    match /payments/{id} {
+      allow update: if can('bank') && changed().hasOnly(['cancelled','at']) && request.resource.data.cancelled == true && request.resource.data.at == request.time && checkGone();
+    }
     match /returns/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number;
       allow update: if can('saleAdmin') && changed().hasOnly(['cancelled']) && request.resource.data.cancelled == true && getAfter(/databases/$(db)/documents/sales/$(resource.data.sale)).data.deleted == true
         && !(resource.data.get('mode', '') == 'Cash' && exists(/databases/$(db)/documents/cashDays/$(resource.data.date))); }

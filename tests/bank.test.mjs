@@ -26,6 +26,8 @@ assert.deepEqual(useNumber({}, '0001'), { last: '0001', miss: {} });
 assert.deepEqual(freeNumber({ last: '0001237', miss: {} }, '0001237'), { last: '0001236', miss: {} });
 assert.deepEqual(freeNumber({ last: '0001240', miss: {} }, '0001238'), { last: '0001240', miss: { 1238: true } });
 
+assert.deepEqual(freeNumber(useNumber(acct, '0001240'), '0001240'), { last: '0001237', miss: {} }); // a wrong number that skipped two
+
 // running balance and tax
 const run = bankRun([{ date: '2026-12-02', amt: -5 }, { date: '2026-12-01', amt: 10 }, { date: '2026-12-03', amt: -9, void: true }, { date: '2026-12-04', amt: 7, kind: 'customer', open: true }], 100);
 assert.deepEqual(run.map(r => r.bal), [110, 105, null, null]);

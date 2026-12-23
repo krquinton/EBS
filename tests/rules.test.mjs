@@ -20,7 +20,7 @@ let bad = 0, n = 0;
 const check = (name, got, allowed) => { n++; if (got !== (allowed ? 200 : 403)) { bad++; console.log('FAIL', name, '- expected', allowed ? 'allow' : 'deny', 'got', got) } };
 
 await commit('root', [
-  set('meta/app', { bootstrapped: true }), set('meta/pricing', { minUp: 10, by: 'x' }), set('meta/bills', { list: {}, by: 'x' }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
+  set('meta/app', { bootstrapped: true }), set('meta/pricing', { minUp: 10, by: 'x' }), set('meta/bills', { list: {}, by: 'x' }), set('meta/banks', { list: {}, by: 'x' }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
   set('products/p', { name: 'a', sku: 's', unit: 'pc', restock: 1, stock: 5, cost: 1, price: 2, active: true }), set('products/owed', { name: 'o', stock: 5, cost: 1, owe: 100000 }), set('borrows/b', { dir: 'in', lines: [1], open: true, by: 'x' }),
   set('customers/c', { name: 'c', active: true, by: 'x' }), set('customers/c/accounts/a', { code: '1', description: 'd', total: 0, active: true, by: 'x' }),
   set('sales/s', { total: 5, lines: [1], paid: 0, open: true, by: 'x', byName: 'x', notes: '' }), set('restocks/r', { total: 5, by: 'x' }), set('restocks/linked', { total: 5, by: 'x', supplierId: 'v' }), set('suppliers/v', { name: 'v', active: true, by: 'x' }), set('supplierPayments/y', { amount: 1, wht: 1, cert: '', by: 'x' }),
@@ -33,7 +33,7 @@ const readers = ['sales', 'saleAdmin', 'reports', 'customers', 'archive', 'analy
 const ops = {
   'create sale': [u => commit(u, [set(id('sales'), { total: 1, lines: [1], by: u })]), 'sales'],
   'record payment': [u => commit(u, [set(id('payments'), { amount: 1, by: u })]), 'sales'],
-  'update paid': [up('sales/s', { paid: '*' }), 'sales', 'saleAdmin'],
+  'update paid': [up('sales/s', { paid: '*' }), 'sales', 'saleAdmin', 'bank'],
   'edit sale': [up('sales/s', { notes: '~' }), 'saleAdmin'], 'void sale': [up('sales/s', { rev: '~' }), 'saleAdmin'],
   'read sales': [u => list(u, 'sales'), ...readers, 'expenses', 'payroll'], 'read payments': [u => list(u, 'payments'), ...readers, 'expenses', 'payroll'], 'read customers': [u => list(u, 'customers'), ...readers],
   'add customer': [u => commit(u, [set(id('customers'), { name: 'n', by: u })]), 'customers'], 'edit customer': [up('customers/c', { name: '~' }), 'customers'],
@@ -93,16 +93,35 @@ const ops = {
   'cancel expense': [async u => { const p = id('expenses'); await commit('root', [exp(p, { by: 'x' })]); return commit(u, [upd(p, { undone: true }), exp(p + '_x', { by: u, amount: -5, fromSales: -2, rev: p.slice(9) })]) }, 'expenses', 'payroll'],
   'cancel for a different amount': [async u => { const p = id('expenses'); await commit('root', [exp(p, { by: 'x' })]); return commit(u, [upd(p, { undone: true }), exp(p + '_x', { by: u, amount: -5, fromSales: -4, rev: p.slice(9) })]) }],
   'read monthly bills': [u => list(u, 'meta/bills'), 'expenses'], 'change monthly bills': [u => commit(u, [set('meta/bills', { list: { a: { name: 'n', next: '2026-12' } }, by: u })]), 'expenses'], 'monthly bills under another name': [u => commit(u, [set('meta/bills', { list: {}, by: 'x' })])], 'monthly bills as text': [u => commit(u, [set('meta/bills', { list: 'x', by: u })])],
+  // checking accounts
+  'read bank entries': [u => list(u, 'bankEntries'), 'bank'], 'read bank totals': [u => list(u, 'meta/banks'), 'bank'], 'change bank totals': [u => commit(u, [set('meta/banks', { list: { rcbc: { last: '1' } }, by: u })]), 'bank'],
+  'bank totals as text': [u => commit(u, [set('meta/banks', { list: 'x', by: u })])],
+  'issue check': [u => { const no = ++seq; return commit(u, [set('bankEntries/rcbc_' + no, { bank: 'rcbc', kind: 'check', no: '000' + no, amt: -5, open: true, void: false, by: u })]) }, 'bank'],
+  'check under the wrong id': [u => commit(u, [set('bankEntries/rcbc_99999', { bank: 'rcbc', kind: 'check', no: '0001', amt: -5, by: u })])], 'check under the other bank': [u => commit(u, [set('bankEntries/mbtc_99999', { bank: 'rcbc', kind: 'check', no: '99999', amt: -5, by: u })])],
+  'issue a used number': [u => commit(u, [set('bankEntries/rcbc_1', { bank: 'rcbc', kind: 'check', no: '01', amt: -5, open: true, void: false, by: u })])],
+  'record deposit': [u => commit(u, [set(id('bankEntries'), { bank: 'mbtc', kind: 'deposit', amt: 5, by: u })]), 'bank'], 'deposit to an unknown bank': [u => commit(u, [set(id('bankEntries'), { bank: 'x', kind: 'deposit', amt: 5, by: u })])],
+  'record customer check': [u => commit(u, [cust(id('bankEntries'), { by: u })]), 'sales'], 'customer check already cleared': [u => commit(u, [cust(id('bankEntries'), { by: u, open: false })])], 'negative customer check': [u => commit(u, [cust(id('bankEntries'), { by: u, amt: -5 })])],
+  'clear a check': [up('bankEntries/rcbc_1', { date: '~' }), 'bank'], 'change the amount of a check': [up('bankEntries/rcbc_1', { amt: '*' })], 'change the number of a check': [up('bankEntries/rcbc_1', { no: '~' })],
+  'delete a check': [async u => { const p = id('bankEntries'); await commit('root', [set(p, { kind: 'check', by: 'x' })]); return commit(u, [del(p)]) }, 'bank'],
+  'delete a customer check': [async u => { const p = id('bankEntries'); await commit('root', [cust(p)]); return commit(u, [del(p)]) }],
+  'read a customer check': [u => list(u, 'bankEntries/cust'), 'bank', 'saleAdmin'], 'read one issued check': [u => list(u, 'bankEntries/rcbc_1'), 'bank'],
+  'void an open customer check': [async u => { const p = id('bankEntries'); await commit('root', [cust(p)]); return commit(u, [upd(p, { open: false, void: true, why: 'x' })]) }, 'bank', 'saleAdmin'],
+  'void a cleared customer check': [async u => { const p = id('bankEntries'); await commit('root', [cust(p, { open: false })]); return commit(u, [upd(p, { void: true })]) }, 'bank'],
+  'clear a customer check': [async u => { const p = id('bankEntries'); await commit('root', [cust(p)]); return commit(u, [upd(p, { open: false })]) }, 'bank'],
+  'cancel a payment without its check': [u => commit(u, [now(upd('payments/bychk', { cancelled: true }))])], 'cancel a supplier payment without its check': [up('supplierPayments/bychk', { cancelled: true })], 'cancel a supplier payment made in cash': [up('supplierPayments/y', { cancelled: true })],
+  'check bounced': [async u => { const p = id('bankEntries'), q = id('payments'); await commit('root', [cust(p), set(q, { amount: 5, sale: 's', check: p.slice(12), by: 'x' })]); return commit(u, [upd(p, { open: false, void: true }), now(upd(q, { cancelled: true })), upd('sales/s', { paid: ++seq, open: true })]) }, 'bank'],
   'rewrite expense': [up('expenses/x', { amount: '*' })],
   'close and reopen today': [async u => { const c = await commit(u, [shut(u)]); if (c !== 200) return c; return commit(u, [del('cashDays/' + day)]) }, 'expenses'],
   'close another day': [u => commit(u, [set('cashDays/2020-01-01', { date: '2020-01-01', count: 1, taken: 1, by: u })])],
   'list users': [u => list(u, 'users')], 'edit another user': [up('users/none', { active: true })], 'create user': [u => commit(u, [set(id('users'), { role: 'encoder' })])],
 };
 const day = new Date(Date.now() + 288e5).toISOString().slice(0, 10), exp = (path, more) => set(path, { date: day, cat: 'Gas', amount: 5, fromSales: 2, undone: false, ...more });
+const cust = (path, more) => set(path, { bank: '', kind: 'customer', no: '5', amt: 5, open: true, void: false, by: 'x', ...more }), now = w => ({ ...w, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
 const shut = u => set('cashDays/' + day, { date: day, count: 1, taken: 1, by: u });
 const answer = async (u, data, amount) => { const p = id('cashRequests'); await commit('root', [set(p, { type: 'EXP', amount: 5, status: 'pending', by: 'x' })]); return commit(u, [upd(p, data), ...(amount ? [exp('expenses/' + p.slice(13), { by: u, amount })] : [])]) };
 await commit('root', [set('employees/e', { name: 'e', type: 'Regular', active: true, by: 'x' }), set('employeePay/e', { rate: 5, ipon: 0 }), set('timesheets/open', { week: 'open', open: true }), set('timesheets/paid', { week: 'paid', open: false }), set('payrolls/r', { week: 'paid', undone: false, by: 'x' }),
-  set('cashAdvances/a', { amount: 1e8, left: 1, open: true, by: 'x' }), exp('expenses/x', { by: 'x' })]);
+  set('cashAdvances/a', { amount: 1e8, left: 1, open: true, by: 'x' }), exp('expenses/x', { by: 'x' }),
+  set('bankEntries/rcbc_1', { bank: 'rcbc', kind: 'check', no: '01', amt: -5, open: true, void: false, by: 'x' }), cust('bankEntries/cust'), set('payments/bychk', { amount: 5, sale: 's', check: 'cust', by: 'x' }), set('supplierPayments/bychk', { amount: 5, wht: 0, check: 'rcbc_1', by: 'x' })]);
 const only = Object.fromEntries(keys.map(k => [k, Object.fromEntries(keys.map(x => [x, x === k]))]));
 await commit('root', [
   ...keys.map(k => set('users/only_' + k, { role: 'encoder', active: true, perms: only[k] })),
@@ -123,6 +142,10 @@ check('change time must be the server time', await commit('encoder', [upd('produ
 for (const u of ['off', 'stranger']) check('change time as ' + u, await commit(u, [timed(upd('products/p', {}))]), false);
 check('encoder cannot change cost while owe goes up', await commit('encoder', [upd('products/owed', { cost: ++seq, owe: 200000 })]), false);
 check('encoder cannot change cost and stock while paying', await commit('encoder', [upd('products/owed', { cost: ++seq, stock: 99, owe: 1 })]), false);
+for (const [how, gone] of [['void', p => upd(p, { void: true })], ['deleted', del]]) for (const u of ['admin', 'only_bank', 'only_supplierPay']) {
+  const p = id('bankEntries'), q = id('supplierPayments'); await commit('root', [set(p, { kind: 'check', void: false, by: 'x' }), set(q, { amount: 5, wht: 0, check: p.slice(12), by: 'x' })]);
+  check(`${u} cancels a supplier payment, check ${how}`, await commit(u, [gone(p), upd(q, { cancelled: true })]), u === 'admin');
+}
 check('inventory cannot change supplier bank details', await commit('inventory', [upd('suppliers/v', { bank: 'mine' })]), false);
 check('inventory cannot add a supplier with bank details', await commit('inventory', [set('suppliers/bad', { name: 'n', bank: 'mine', by: 'inventory' })]), false);
 check('admin can change supplier bank details', await commit('admin', [upd('suppliers/v', { bank: 'b' })]), true);

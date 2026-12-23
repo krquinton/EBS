@@ -13,7 +13,7 @@ const inc = n => ({ inc: n });
 const batch = () => { const w = []; return { set: (r, d) => w.push([r.path, d]), delete: r => w.push([r.path]), update: (r, d) => w.push([r.path, { ...db[r.path], ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.inc ? db[r.path][k] + v.inc : v])) }]),
   async commit() { assert.ok(w.length <= 500, 'batch too big'); if (++commits === failAt) throw Error('lost'); for (const [p, d] of w) d ? db[p] = d : delete db[p] } } };
 let auto = 0; const nid = c => ref(c + '/auto' + ++auto), me = { uid: 'boss', name: 'Boss', role: 'superadmin' };
-const env = { fs: { batch, collectionGroup: g => query(p => p.split('/').at(-2) === g && p.split('/').length === 4) }, C, nid, inc, TS: 'TS', ANL_KEY: 'anl', localStorage: { removeItem() {} }, today: () => '2026-12-23', peso: c => 'P' + c, stamp: () => ({ by: 'boss' }), saleBalance: s => s.total - s.paid,
+const env = { fs: { batch, doc: p => { const r = ref(p); return { ...r, get: async () => ({ exists: p in db, id: r.id, ref: r, data: () => db[p] }) } }, collectionGroup: g => query(p => p.split('/').at(-2) === g && p.split('/').length === 4) }, C, nid, inc, TS: 'TS', ANL_KEY: 'anl', localStorage: { removeItem() {} }, today: () => '2026-12-23', peso: c => 'P' + c, stamp: () => ({ by: 'boss' }), saleBalance: s => s.total - s.paid,
   aud: (bt, action, entity, eid, before) => bt.set(nid('auditLogs'), { action, entity, eid, before, by: me.uid }) };
 const S = new Function(...Object.keys(env), 'customerCache', 'supplierCache', read('js/settings.js') + ';return{WIPES,wipeLoad,wipeRun,wipeWord,wipeWarnings}')(...Object.values(env));
 
@@ -37,6 +37,8 @@ await wipe('logs'); assert.ok(!has('auditLogs/old') && has('auditLogs/kept') && 
 
 await wipe('all'); assert.deepEqual(Object.keys(db).filter(p => !p.startsWith('auditLogs/')).sort(), ['meta/app', 'meta/pricing', 'requests/r', 'users/boss']);
 assert.ok(has('auditLogs/kept')); assert.equal(Object.keys(db).filter(p => p.startsWith('auditLogs/')).length, 2);
+
+for (const k of ['banks', 'all']) { fill(); db['meta/banks'] = { list: { rcbc: { start: 5 } } }; await S.wipeRun(await S.wipeLoad(k)); assert.ok(!has('bankEntries/1')); assert.deepEqual(db['meta/banks'].list, {}) }
 
 // many pages and batches, stopped halfway, then continued
 fill(); for (let i = 0; i < 2300; i++) db['priceHistory/n' + String(i).padStart(4, '0')] = {};
