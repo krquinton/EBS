@@ -1,33 +1,48 @@
 /* ---------- products ---------- */
 function prod(){
   return `<div class="page-head"><h2>Products</h2>${can('products')?`<button class="p" onclick="openAddProduct()">+ Add product</button>`:''}</div>
-  <div class="card w"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><input id="q" placeholder="Search name, SKU, or unit…" oninput="filt()" style="flex:1;min-width:180px"> <button onclick="expStock()">Export CSV</button> ${can('products')?`<button onclick="expTpl()">Download CSV template</button> <button onclick="$('#imp').click()">Import CSV</button><input type="file" id="imp" accept=".csv,text/csv" hidden onchange="impFile(this)">`:''}${can('count')?' <button onclick="reconcile()">Reconcile stock</button>':''}</div><table><thead><tr><th>Item<th>SKU<th>Unit<th class="r">Stock<th class="r">Level<th class="r">Base price<th class="r">Price<th>Status<th>Actions</tr></thead><tbody id="tb"></tbody></table><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:12px"><small id="productPageInfo" aria-live="polite"></small><div><button id="productPrev" onclick="changeProductPage(-1)">Previous</button> <button id="productNext" onclick="changeProductPage(1)">Next</button></div></div></div>`;
+  <div class="card w"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><input id="q" placeholder="Search name, SKU, or unit…" oninput="filt()" style="flex:1;min-width:180px"> <select id="pf" aria-label="Show" onchange="filt()"><option value="">All products</option><option value="special">Special orders</option></select> <button onclick="expStock()">Export CSV</button> ${can('products')?`<button onclick="expTpl()">Download CSV template</button> <button onclick="$('#imp').click()">Import CSV</button><input type="file" id="imp" accept=".csv,text/csv" hidden onchange="impFile(this)">`:''}${can('count')?' <button onclick="reconcile()">Reconcile stock</button>':''}</div><table><thead><tr><th>Item<th>SKU<th>Unit<th class="r">Stock<th class="r">Level<th class="r">Base price<th class="r">Price<th>Status<th>Actions</tr></thead><tbody id="tb"></tbody></table><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:12px"><small id="productPageInfo" aria-live="polite"></small><div><button id="productPrev" onclick="changeProductPage(-1)">Previous</button> <button id="productNext" onclick="changeProductPage(1)">Next</button></div></div></div>`;
 }
 const openAddProduct=()=>openAdd('Add product',`<label>Name<input id="pn" required></label><label>SKU<input id="ps"></label><label>Unit<input id="pu" value="pc"></label>
   <label>Opening stock<input id="po" type="number" min="0" step="1" value="0"></label><label>Base price ₱<input id="pc" type="number" min="0" step="0.01" value="0"></label>
-  <label>Selling price ₱<input id="pp" type="number" min="0" step="0.01" value="0"></label><label>Restock level<input id="pr" type="number" min="0" step="1" value="0"></label>`,'addProd');
+  <label>Selling price ₱<input id="pp" type="number" min="0" step="0.01" value="0"></label><label>Restock level (0 = no reminder)<input id="pr" type="number" min="0" step="1" value="0"></label><label class="check"><input id="px" type="checkbox">Special order (one time only, no restock reminder)</label>`,'addProd');
 async function addProd(){
   const g=i=>$('#'+i).value.trim(),name=g('pn'),sku=g('ps'),all=Object.values(P);if(!name)return uiAlert('Item name is required.');
   if(sku&&all.some(p=>(p.sku||'').toLowerCase()===sku.toLowerCase()))return uiAlert('Another product already uses this SKU.');
   const d=all.find(p=>p.name.toLowerCase()===name.toLowerCase());
   if(d&&!await uiConfirm('A product with this name already exists: '+d.name+'. Add anyway?'))return;
-  const r=nid('products'),cost=toC(g('pc')),open=parseInt(g('po'))||0,bt=fs.batch();
-  bt.set(r,{name,sku,unit:g('pu'),restock:parseInt(g('pr'))||0,price:toC(g('pp')),cost,stock:Math.max(0,open),active:true,by:me.uid,at:TS});
+  const r=nid('products'),cost=toC(g('pc')),open=parseInt(g('po'))||0,special=$('#px').checked,bt=fs.batch();
+  bt.set(r,{name,sku,unit:g('pu'),restock:parseInt(g('pr'))||0,price:toC(g('pp')),cost,stock:Math.max(0,open),active:true,...(special?{special,...(open>0?{base:cost}:{})}:{}),by:me.uid,at:TS});
   const ph=(t,v)=>v>0&&bt.set(nid('priceHistory'),{pid:r.id,type:t,old:0,new:v,src:'Opening',by:me.uid,byName:me.name,at:TS});ph('COST',cost);ph('SELLING',toC(g('pp')));
   if(open>0)bt.set(nid('movements'),{pid:r.id,qty:open,type:'OPENING',ref:r.id,date:today(),by:me.uid,byName:me.name,cost,at:TS});
   if(await send(bt,'Product added.'))closeM();
 }
-async function editProduct(id){
-  const p=P[id]; if(!p)return;
-  const name=await uiPrompt('Item name',p.name); if(name===null)return;
-  const sku=await uiPrompt('SKU / Code',p.sku||''); if(sku===null)return;
-  const unit=await uiPrompt('Unit',p.unit||'pc'); if(unit===null)return;
-  const level=await uiPrompt('Restock level',p.restock||0); if(level===null)return;
-  if(!name.trim())return uiAlert('Item name is required.');
-  if(sku.trim()&&ids().some(x=>x!==id&&(P[x].sku||'').toLowerCase()===sku.trim().toLowerCase()))return uiAlert('Another item already uses this SKU.');
-  const why=await uiPrompt('Reason for editing (audit log)'); if(!why)return;
-  const before={name:p.name,sku:p.sku||'',unit:p.unit||'pc',restock:p.restock||0},after={name:name.trim(),sku:sku.trim(),unit:unit.trim(),restock:Math.max(0,parseInt(level)||0)};
-  const bt=fs.batch();bt.update(fs.doc('products/'+id),after);aud(bt,'PRODUCT_EDIT','products',id,before,after,why);send(bt,'Item updated.');
+// Each group of fields shows only to people who may change it, same as firestore.rules.
+function editProduct(id){
+  const p=P[id];if(!p)return;
+  openAdd('Edit '+esc(p.name),`${can('products')?`<label>Name<input id="en" value="${esc(p.name)}" required></label><label>SKU<input id="es" value="${esc(p.sku)}"></label><label>Unit<input id="eu" value="${esc(p.unit||'pc')}"></label><label>Restock level (0 = no reminder)<input id="er" type="number" min="0" step="1" value="${p.restock||0}"></label>`:''}
+  ${can('price')?`<label>Selling price ₱<input id="ep" type="number" min="0" step="0.01" value="${pe(p.price||0)}" required></label>`:''}${can('cost')?`<label>Average cost ₱<input id="ec" type="number" min="0" step="0.01" value="${pe(p.cost||0)}" required></label>`:''}
+  ${can('products')?`<label class="check"><input id="ex" type="checkbox"${p.special?' checked':''}>Special order (one time only, no restock reminder)</label>`:''}<label>Reason for the change<input id="ew" required></label>`,`()=>saveProduct('${id}')`,'','Save changes');
+}
+async function saveProduct(id){
+  // Only fields the user changed are saved, so a restock posted while the form is open keeps its new cost.
+  const p=P[id],val=i=>$('#'+i).value.trim(),edited=i=>$('#'+i)&&val(i)!==$('#'+i).defaultValue.trim(),why=val('ew'),before={},after={},up={},bt=fs.batch();
+  const put=(k,old,v)=>{if(v!==old){before[k]=old;after[k]=v}};
+  if(edited('en')){if(!val('en'))return uiAlert('Item name is required.');put('name',p.name,val('en'))}
+  if(edited('es')){const sku=val('es');if(sku&&ids().some(x=>x!==id&&(P[x].sku||'').toLowerCase()===sku.toLowerCase()))return uiAlert('Another item already uses this SKU.');put('sku',p.sku||'',sku)}
+  if(edited('eu'))put('unit',p.unit||'pc',val('eu'));
+  if(edited('er'))put('restock',p.restock||0,Math.max(0,parseInt(val('er'))||0));
+  if($('#ex')&&$('#ex').checked!==$('#ex').defaultChecked)put('special',!!p.special,$('#ex').checked);
+  const price=edited('ep')?toC(val('ep')):p.price||0,cost=edited('ec')?toC(val('ec')):p.cost||0;
+  if(!(price>=0))return uiAlert('Invalid price');if(!(cost>=0))return uiAlert('Invalid cost');
+  if(!why)return uiAlert('Reason is required.');
+  const hist=(type,old,n)=>bt.set(nid('priceHistory'),{pid:id,type,old,new:n,src:'Manual',reason:why,by:me.uid,byName:me.name,at:TS});
+  if(Object.keys(after).length){Object.assign(up,after);aud(bt,'PRODUCT_EDIT','products',id,before,after,why)}
+  if(price!==(p.price||0)){Object.assign(up,{price,priceWas:p.price||0,priceAt:today()});hist('SELLING',p.price||0,price);aud(bt,'PRICE_CHANGE','products',id,{price:p.price||0},{price},why)}
+  if(cost!==(p.cost||0)){up.cost=cost;hist('COST',p.cost||0,cost);aud(bt,'COST_ADJUST','products',id,{cost:p.cost||0},{cost},why)}
+  if(!Object.keys(up).length)return uiAlert('Nothing was changed.');
+  bt.update(fs.doc('products/'+id),up);
+  if(await send(bt,'Item updated.'))closeM();
 }
 async function deleteProduct(id){
   const p=P[id];if(!p)return;
@@ -120,18 +135,6 @@ async function saveAdjust(e){
   $('#adj_save').disabled=true;const ok=await send(bt,'Count saved.',{col:'stockCounts',id:r.id,label:`Stock count · ${name} · ${counted}`});
   if(h!==HIST||!$('#sh_form'))return;$('#adj_save').disabled=false;
   if(ok){h.rows=withBalance([mv,...h.rows]);toggleAdjust();drawHist()} // added locally, so the history is not read again
-}
-async function editPrice(id){
-  const v=await uiPrompt('New selling price ₱',pe(P[id].price));if(v===null)return;const n=toC(v);if(!(n>=0))return uiAlert('Invalid price');if(n===P[id].price)return;
-  const why=await uiPrompt('Reason (for example, supplier increase or promo)')||'',bt=fs.batch();
-  bt.update(fs.doc('products/'+id),{price:n,priceWas:P[id].price||0,priceAt:today()});bt.set(nid('priceHistory'),{pid:id,type:'SELLING',old:P[id].price,new:n,src:'Manual',reason:why,by:me.uid,byName:me.name,at:TS});
-  aud(bt,'PRICE_CHANGE','products',id,{price:P[id].price},{price:n},why);send(bt,'Price updated.');
-}
-async function editCost(id){
-  const v=await uiPrompt('New average cost ₱ (manual adjustment, e.g. additional expenses)',pe(P[id].cost||0));if(v===null)return;const n=toC(v);if(!(n>=0))return uiAlert('Invalid cost');if(n===(P[id].cost||0))return;
-  const why=await uiPrompt('Reason (required)');if(!why)return;const bt=fs.batch();
-  bt.update(fs.doc('products/'+id),{cost:n});bt.set(nid('priceHistory'),{pid:id,type:'COST',old:P[id].cost||0,new:n,src:'Manual',reason:why,by:me.uid,byName:me.name,at:TS});
-  aud(bt,'COST_ADJUST','products',id,{cost:P[id].cost||0},{cost:n},why);send(bt,'Cost updated.');
 }
 const phHead=nm=>`<thead><tr><th>Date${nm?'<th>Item':''}<th>Type<th class="r">Old<th class="r">New<th class="r">Change<th>Source<th>By</tr></thead>`;
 const phRow=(h,nm)=>`<tr><td>${fmt(h.at)}${nm?`<td>${esc(P[h.pid]?.name)}`:''}<td>${{COST:'Avg cost',BASE:'Base price'}[h.type]||'Selling'}<td class="r">${peso(h.old||0)}<td class="r">${peso(h.new)}<td class="r">${h.old?((h.new-h.old)/h.old*100).toFixed(1)+'%':'—'}<td>${h.src||(h.ref?'Restock':'Manual')}${h.reason?' · '+esc(h.reason):''}<td>${esc(h.byName)}</tr>`;

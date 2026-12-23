@@ -33,7 +33,7 @@ function searchItem(i,value){
   const q=value.trim().toLocaleLowerCase();
   if(!q){box.hidden=true;box.innerHTML='';tot();return}
   const found=ids().filter(id=>P[id].active!==false&&[P[id].name,P[id].sku].some(v=>String(v||'').toLocaleLowerCase().includes(q))).slice(0,30);
-  box.innerHTML=found.length?found.map(id=>`<button type="button" data-choose-item="1" data-row="${i}" data-pid="${esc(id)}">${esc(P[id].name)} <small style="color:var(--m)">${stk(id)} in stock · ${peso(P[id].price||0)}</small></button>`).join(''):'<div class="no-match">No matching items found.</div>';
+  box.innerHTML=found.length?found.map(id=>`<button type="button" data-choose-item="1" data-row="${i}" data-pid="${esc(id)}">${esc(P[id].name)}${specialTag(P[id])} <small style="color:var(--m)">${stk(id)} in stock · ${peso(P[id].price||0)}</small></button>`).join(''):'<div class="no-match">No matching items found.</div>';
   box.hidden=false;tot();
   // fixed, so the scrolling table does not clip the list; opens upward when there is more room above
   const a=box.parentElement.getBoundingClientRect(),below=innerHeight-a.bottom-12,up=below<200&&a.top>below;
