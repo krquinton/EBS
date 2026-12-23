@@ -27,6 +27,7 @@ await commit('root', [
   set('syncConflicts/k', { status: 'OPEN', by: 'x' })]);
 
 // operation -> permissions of which any one is enough
+const six = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true };
 let seq = 0; const id = c => `${c}/n${seq++}`, mv = type => u => commit(u, [set(id('movements'), { type, qty: 1, by: u })]);
 const up = (path, data) => u => commit(u, [upd(path, Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '*' ? ++seq : v === '~' ? 'v' + ++seq : v])))]);
 const readers = ['sales', 'saleAdmin', 'reports', 'customers', 'archive', 'analytics'];
@@ -81,6 +82,11 @@ const ops = {
   'saved pay below zero': [up('employeePay/e', { ipon: -1 })],
   'save hours, new week': [u => { const w = id('timesheets'); return commit(u, [set(w, { week: w.slice(11), open: true, by: u })]) }, 'hours', 'payroll'],
   'save hours, open week': [u => commit(u, [upd('timesheets/open', { saved: 's' + ++seq, by: u })]), 'hours', 'payroll'], 'save hours, paid week': [u => commit(u, [upd('timesheets/paid', { saved: 's' + ++seq, by: u })])],
+  'finalize a week': [async u => { const w = id('timesheets'); await commit('root', [set(w, { week: w.slice(11), open: true, saved: six })]); return commit(u, [upd(w, { final: true, by: u })]) }, 'hours', 'payroll'],
+  'finalize with a day missing': [u => commit(u, [upd('timesheets/five', { final: true, by: u })])], 'finalize a paid week': [u => commit(u, [upd('timesheets/paid', { final: true, by: u })])], 'finalize and change hours': [u => commit(u, [upd('timesheets/six', { final: true, hrs: 'x', by: u })])],
+  'save hours, final week': [u => commit(u, [upd('timesheets/final', { hrs: 's' + ++seq, by: u })])], 'create a final week': [u => { const w = id('timesheets'); return commit(u, [set(w, { week: w.slice(11), open: true, final: true, by: u })]) }],
+  'open a final week again': [async u => { const w = id('timesheets'); await commit('root', [set(w, { week: w.slice(11), open: true, final: true, saved: six })]); return commit(u, [upd(w, { final: false, by: u })]) }, 'hours', 'payroll'],
+  'pay a final week': [async u => { const w = id('timesheets'); await commit('root', [set(w, { week: w.slice(11), open: true, final: true, saved: six })]); return commit(u, [set(id('payrolls'), { week: w.slice(11), undone: false, by: u }), upd(w, { open: false })]) }, 'payroll'],
   'pay a week': [async u => { const w = id('timesheets'); await commit('root', [set(w, { week: w.slice(11), open: true })]); return commit(u, [set(id('payrolls'), { week: w.slice(11), undone: false, by: u }), upd(w, { open: false })]) }, 'payroll'],
   'pay a week twice': [u => commit(u, [set(id('payrolls'), { week: 'paid', undone: false, by: u }), upd('timesheets/paid', { open: false })])], 'pay without closing the week': [u => commit(u, [set(id('payrolls'), { week: 'open', undone: false, by: u })])],
   'rewrite a payroll': [up('payrolls/r', { lines: '~' })],
@@ -101,7 +107,7 @@ const ops = {
 const day = new Date(Date.now() + 288e5).toISOString().slice(0, 10), exp = (path, more) => set(path, { date: day, cat: 'Gas', amount: 5, fromSales: 2, undone: false, ...more });
 const shut = u => set('cashDays/' + day, { date: day, count: 1, taken: 1, by: u });
 const answer = async (u, data, amount) => { const p = id('cashRequests'); await commit('root', [set(p, { type: 'EXP', amount: 5, status: 'pending', by: 'x' })]); return commit(u, [upd(p, data), ...(amount ? [exp('expenses/' + p.slice(13), { by: u, amount })] : [])]) };
-await commit('root', [set('employees/e', { name: 'e', type: 'Regular', active: true, by: 'x' }), set('employeePay/e', { rate: 5, ipon: 0 }), set('timesheets/open', { week: 'open', open: true }), set('timesheets/paid', { week: 'paid', open: false }), set('payrolls/r', { week: 'paid', undone: false, by: 'x' }),
+await commit('root', [set('employees/e', { name: 'e', type: 'Regular', active: true, by: 'x' }), set('employeePay/e', { rate: 5, ipon: 0 }), set('timesheets/open', { week: 'open', open: true }), set('timesheets/paid', { week: 'paid', open: false, saved: six }), set('timesheets/six', { week: 'six', open: true, saved: six }), set('timesheets/five', { week: 'five', open: true, saved: { 0: true, 1: true, 2: true, 3: true, 4: true } }), set('timesheets/final', { week: 'final', open: true, final: true, saved: six }), set('payrolls/r', { week: 'paid', undone: false, by: 'x' }),
   set('cashAdvances/a', { amount: 1e8, left: 1, open: true, by: 'x' }), exp('expenses/x', { by: 'x' })]);
 const only = Object.fromEntries(keys.map(k => [k, Object.fromEntries(keys.map(x => [x, x === k]))]));
 await commit('root', [
@@ -159,7 +165,7 @@ await commit('root', [del('cashDays/' + y)]);
 // the biggest payroll: 40 employees, all with an advance and all saving
 const team = [...Array(40).keys()]; await commit('root', [set('timesheets/big', { week: 'big', open: true }), ...team.flatMap(i => [set('employees/b' + i, { name: 'n', type: 'Regular', by: 'x' }), set('employeePay/b' + i, { rate: 5, ipon: 0 }), set('cashAdvances/b' + i, { amount: 5, left: 5, open: true, by: 'x' })])]);
 check('payroll of 40', await commit('admin', [set('payrolls/big', { week: 'big', undone: false, by: 'admin' }), upd('timesheets/big', { open: false }), exp('expenses/big', { by: 'admin' }), set('auditLogs/big', { by: 'admin' }), ...team.flatMap(i => [upd('employees/b' + i, { saving: true }), upd('employeePay/b' + i, { ipon: 5, saves: true }), upd('cashAdvances/b' + i, { left: 0, open: false }), set('savings/b' + i, { amount: 5, by: 'admin' })])]), true);
-check('undo a payroll once', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'x' }), upd('timesheets/big', { open: true })]), true); check('undo a payroll twice', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'y' })]), false);
+check('undo a payroll once', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'x' }), upd('timesheets/big', { open: true, final: false })]), true); check('undo a payroll twice', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'y' })]), false);
 // biggest batches the app sends: a 100-product import and a 60-line sale
 check('100-product import', await commit('inventory', Array.from({ length: 100 }, (_, i) => [set(`products/i${i}`, { name: 'n', price: 1, cost: 1, stock: 1 }), set(`priceHistory/a${i}`, { by: 'inventory' }), set(`priceHistory/b${i}`, { by: 'inventory' }), set(`movements/i${i}`, { type: 'OPENING', qty: 1, by: 'inventory' })]).flat()), true);
 check('60-line sale', await commit('admin', [set('sales/big', { total: 1, lines: [1], by: 'admin' }), ...Array.from({ length: 60 }, (_, i) => [set(`movements/s${i}`, { type: 'SALE', qty: -1, by: 'admin' }), upd(`products/i${i}`, { stock: 0 })]).flat()]), true);
