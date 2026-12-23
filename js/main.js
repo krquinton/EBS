@@ -36,12 +36,20 @@ setNav(localStorage.nav==='mini');
 
 /* ---------- router + page-level queries (limits reads on Spark) ---------- */
 const wk=()=>{const m=new Date(today()+'T00:00:00Z');m.setUTCDate(m.getUTCDate()-(m.getUTCDay()+6)%7);return[...Array(7)].map((_,i)=>new Date(m.getTime()+i*864e5).toISOString().slice(0,10))};
-const LQ={analytics:()=>{if(can('expenses'))watchCash();anlLoad();return null},expenses:openExpenses,employees:openEmployees,dash:()=>{if(!canSeeSales())return null;const w=wk();return C('sales').where('date','>=',w[0]).where('date','<=',w[6])},daily:()=>{if(can('expenses'))watchCash();return C('sales').where('date','==',today())},sales:()=>C('sales').orderBy('date','desc').limit(200),recv:()=>C('sales').where('open','==',true),borrow:openBorrows,ledger:()=>C('movements').orderBy('at','desc').limit(200),prices:()=>C('priceHistory').orderBy('at','desc').limit(200),customers:()=>C('customers').orderBy('name').limit(500),suppliers:openSuppliers,restocks:()=>C('restocks').orderBy('date','desc').limit(200),audit:()=>C('auditLogs').orderBy('at','desc').limit(200),conflicts:()=>!can('audit')?C('syncConflicts').where('by','==',me.uid):C('syncConflicts').orderBy('at','desc').limit(100)};
-const pages={dash,daily:dailySales,prod,sales,users,recv,borrow,count,reports,ledger,prices,conflicts,audit,customers,restocks,suppliers,analytics,expenses:expensesPage,employees:employeesPage};
+// Long lists open with 50 rows. Older rows widen the same live query, so their status is never out of date.
+const FIRST=50;let LIMIT=FIRST,ROWS=0; // ROWS counts deleted records too; a saved copy may be missing rows, so it counts as full until the server answers
+const hasOlder=()=>ROWS>=LIMIT,latest=()=>!ROWS||hasOlder()?'latest '+LIMIT:'all records';
+const olderBtn=()=>hasOlder()?`<div class="hist-foot"><small>Search covers only the rows shown.</small><button type="button" onclick="showOlder(this)">Show older</button></div>`:'';
+function showOlder(b){b.disabled=true;LIMIT=LIMIT<200?200:LIMIT+200;listen()}
+const LQ={analytics:()=>{if(can('expenses'))watchCash();anlLoad();return null},expenses:openExpenses,employees:openEmployees,dash:()=>{if(!canSeeSales())return null;const w=wk();return C('sales').where('date','>=',w[0]).where('date','<=',w[6])},daily:()=>{if(can('expenses'))watchCash();return C('sales').where('date','==',today())},sales:()=>C('sales').orderBy('date','desc').limit(LIMIT),recv:()=>C('sales').where('open','==',true),borrow:openBorrows,ledger:()=>C('movements').orderBy('at','desc').limit(LIMIT),prices:()=>C('priceHistory').orderBy('at','desc').limit(LIMIT),customers:()=>C('customers').orderBy('name').limit(500),suppliers:openSuppliers,restocks:()=>C('restocks').orderBy('date','desc').limit(LIMIT),audit:()=>C('auditLogs').orderBy('at','desc').limit(LIMIT),conflicts:()=>!can('audit')?C('syncConflicts').where('by','==',me.uid):C('syncConflicts').orderBy('at','desc').limit(100)};
+const pages={dash,daily:dailySales,prod,sales,users,recv,borrow,count,reports,ledger,prices,conflicts,audit,customers,restocks,suppliers,analytics,expenses:expensesPage,employees:employeesPage,settings};
+function listen(){
+  if(unsub){unsub();unsub=null}
+  const query=LQ[cur]?.();if(query)unsub=query.onSnapshot({includeMetadataChanges:true},s=>{const next=s.docs.map(d=>({id:d.id,...d.data(),_p:d.metadata.hasPendingWrites})).filter(x=>!x.deleted);const older=hasOlder();ROWS=s.metadata.fromCache?Math.max(s.size,LIMIT):s.size;const changed=signatureOf(next)!==signatureOf(D)||older!==hasOlder();D=next;PEND=D.filter(x=>x._p).length;net();if(changed)soft()},()=>{});
+}
 function go(p){
   if(!canPage(p))p='dash';
-  cur=p;if(p==='prod')productPage=0;lastPageHtml='';if(unsub){unsub();unsub=null}D=[];PEND=0;
-  const query=LQ[p]?.();if(query)unsub=query.onSnapshot(s=>{const next=s.docs.map(d=>({id:d.id,...d.data(),_p:d.metadata.hasPendingWrites})).filter(x=>!x.deleted);const changed=signatureOf(next)!==signatureOf(D);D=next;PEND=D.filter(x=>x._p).length;net();if(changed)soft()},()=>{});
+  cur=p;if(p==='prod')productPage=0;lastPageHtml='';D=[];PEND=0;LIMIT=FIRST;ROWS=0;listen();
   document.querySelectorAll('nav a').forEach(a=>{const on=a.dataset.p===p;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});render();
 }
 function render(){ const html=pages[cur](); if(html!==lastPageHtml){const q=lastPageHtml&&$('#q')?.value;$('#main').innerHTML=html;lastPageHtml=html;if(q&&$('#q')){$('#q').value=q;filt()}} if(cur==='prod')updateProductList();if(cur==='employees')payRecalc(); }

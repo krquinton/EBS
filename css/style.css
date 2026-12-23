@@ -386,3 +386,17 @@ td.r .tag{white-space:nowrap}
 /* Edit and delete a sale */
 .entry .why{display:flex;align-items:center;gap:12px;margin-top:12px}.entry .why input{flex:1}.entry .mt td.x{width:96px;text-align:center}.entry .mt td.x button{min-height:32px;padding:4px 10px}
 .add-form .del,.add-form .full{grid-column:1/-1}.del h4{margin:14px 0 4px}.del ul{margin:0;padding:0;list-style:none}.del li{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid #ecebf3}
+
+/* Settings: permanent deletes */
+button.del{color:var(--r);border-color:var(--r)}
+button.del:hover:not(:disabled){background:#fdf0f2;color:var(--r);border-color:var(--r)}
+#wipeGo{background:var(--r);color:#fff}
+#wipeGo:hover:not(:disabled){background:#962636;color:#fff}
+.mbox.wipe{width:min(520px,100%)}
+.wipe ul{margin:12px 0;padding-left:20px}
+.wipe form{margin-top:18px}
+.wipe form label{display:grid;gap:6px}
+.wipe .bad{color:var(--r)}
+.wipe .detail-actions{display:flex;justify-content:flex-end;margin-top:16px}
+.wipes .sub{white-space:normal;line-height:1.5}
+.wipes .muted{color:var(--m)}

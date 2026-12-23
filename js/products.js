@@ -12,7 +12,7 @@ async function addProd(){
   const d=all.find(p=>p.name.toLowerCase()===name.toLowerCase());
   if(d&&!await uiConfirm('A product with this name already exists: '+d.name+'. Add anyway?'))return;
   const r=nid('products'),cost=toC(g('pc')),open=parseInt(g('po'))||0,special=$('#px').checked,bt=fs.batch();
-  bt.set(r,{name,sku,unit:g('pu'),restock:parseInt(g('pr'))||0,price:toC(g('pp')),cost,stock:Math.max(0,open),active:true,...(special?{special,...(open>0?{base:cost}:{})}:{}),by:me.uid,at:TS});
+  bt.set(r,{name,sku,unit:g('pu'),restock:parseInt(g('pr'))||0,price:toC(g('pp')),cost,stock:Math.max(0,open),active:true,...(special?{special,...(open>0?{base:cost}:{})}:{}),by:me.uid,at:TS,upAt:TS});
   const ph=(t,v)=>v>0&&bt.set(nid('priceHistory'),{pid:r.id,type:t,old:0,new:v,src:'Opening',by:me.uid,byName:me.name,at:TS});ph('COST',cost);ph('SELLING',toC(g('pp')));
   if(open>0)bt.set(nid('movements'),{pid:r.id,qty:open,type:'OPENING',ref:r.id,date:today(),by:me.uid,byName:me.name,cost,at:TS});
   if(await send(bt,'Product added.'))closeM();
@@ -41,14 +41,14 @@ async function saveProduct(id){
   if(price!==(p.price||0)){Object.assign(up,{price,priceWas:p.price||0,priceAt:today()});hist('SELLING',p.price||0,price);aud(bt,'PRICE_CHANGE','products',id,{price:p.price||0},{price},why)}
   if(cost!==(p.cost||0)){up.cost=cost;hist('COST',p.cost||0,cost);aud(bt,'COST_ADJUST','products',id,{cost:p.cost||0},{cost},why)}
   if(!Object.keys(up).length)return uiAlert('Nothing was changed.');
-  bt.update(fs.doc('products/'+id),up);
+  bt.update(fs.doc('products/'+id),{...up,upAt:TS});
   if(await send(bt,'Item updated.'))closeM();
 }
 async function deleteProduct(id){
   const p=P[id];if(!p)return;
   if(!await uiConfirm(`Delete “${p.name}”? It leaves the active list, but its stock history is kept.`))return;
   const why=await uiPrompt('Reason for deletion (required)');if(!why)return;
-  const bt=fs.batch();bt.update(fs.doc('products/'+id),{active:false,deletedAt:TS,deletedBy:me.uid,deleteReason:why});aud(bt,'PRODUCT_DELETE','products',id,{active:true},{active:false},why);send(bt,'Item deleted. Its history is kept.');
+  const bt=fs.batch();bt.update(fs.doc('products/'+id),{upAt:TS,active:false,deletedAt:TS,deletedBy:me.uid,deleteReason:why});aud(bt,'PRODUCT_DELETE','products',id,{active:true},{active:false},why);send(bt,'Item deleted. Its history is kept.');
 }
 // Movement type -> label, filter group, collection its ref points to
 const MOVES={SALE:['Sale','Sales','sales'],REVERSAL:['Sale reversed','Sales','sales'],SALE_EDIT_ADJUSTMENT:['Sale edited','Sales','sales'],SALE_DELETE_ADJUSTMENT:['Sale deleted','Sales','sales'],SALE_RETURN:['Returned','Returns','returns'],
@@ -74,19 +74,21 @@ function moveInfo(m){
   if(!d||!canReadRef(c))return[{restocks:'Supplier restock',borrows:'Partner store'}[c]||'Customer sale',join(m.reason)];
   return c==='restocks'?[d.supplier||'No supplier',join(d.ref&&'Invoice '+d.ref,m.reason)]:[d.partner||d.customer||'No customer',join(d.dr&&'DR '+d.dr,m.reason)];
 }
-// rows are newest first; the running balance starts from the oldest
-function withBalance(rows){let run=0;for(let i=rows.length-1;i>=0;i--)rows[i].bal=run+=rows[i].qty||0;return rows}
+// rows are newest first; the balance counts back from the current stock, so older movements need not be read
+function withBalance(rows,now){for(const m of rows){m.bal=now;now-=m.qty||0}return rows}
 const dayLabel=(d,o)=>new Date(d+'T00:00:00').toLocaleDateString('en-US',o);
 const canAdjust=()=>['admin','superadmin'].includes(me.role)&&can('count'); // the count permission itself is enforced by firestore.rules
 const ADJ_REASONS=['Recount','Damaged','Missing','Encoding error','Found extra'];
+async function loadMoves(h){
+  let q=C('movements').where('pid','==',h.id).orderBy('at','desc').limit(HIST_STEP);if(h.last)q=q.startAfter(h.last);
+  const docs=(await q.get()).docs,rows=docs.map(d=>d.data()),end=h.rows.at(-1);await loadRefs(rows);
+  h.rows.push(...withBalance(rows,end?end.bal-(end.qty||0):stk(h.id)));h.last=docs.at(-1)||h.last;h.more=docs.length===HIST_STEP;
+}
 async function stockHist(id){
-  const h=HIST={id,rows:[],max:HIST_STEP,group:'',seen:stk(id)};
+  const h=HIST={id,rows:[],last:null,more:false,group:'',seen:stk(id)};
   $('#md').innerHTML=`<div class="mbox"><div class="detail-head hist-head"><div><h2>${esc(P[id]?.name||'Item')}</h2><p id="sh_sum">Loading…</p></div><div class="detail-actions"><button type="button" class="p" id="sh_adj" aria-expanded="false" aria-controls="sh_form" onclick="toggleAdjust()" hidden>Adjust stock</button><button type="button" onclick="closeM()">Close</button></div></div><div id="shb"></div></div>`;$('#md').classList.add('on');
   try{
-    // shortcut: reads every movement of the item, add a (pid, at desc) index and a limit when items pass a few hundred movements
-    const snap=await C('movements').where('pid','==',id).get();
-    h.rows=withBalance(snap.docs.map(d=>d.data()).sort((a,b)=>(b.at?.seconds??9e9)-(a.at?.seconds??9e9)));
-    await loadRefs(h.rows.slice(0,h.max));if(h!==HIST||!$('#shb'))return;
+    await loadMoves(h);if(h!==HIST||!$('#shb'))return;
     $('#shb').innerHTML=`<form id="sh_form" class="adjust" onsubmit="saveAdjust(event)" hidden>
       <div class="adjust-nums"><div>In the system<output id="adj_sys"></output></div><label>Actual count<input id="adj_n" type="number" min="0" step="1" inputmode="numeric" required oninput="drawAdjust()"></label><div>Difference<output id="adj_diff"></output></div></div>
       <fieldset><legend>Reason</legend>${ADJ_REASONS.map(r=>`<label><input type="radio" name="adj_why" value="${r}" required>${r}</label>`).join('')}</fieldset>
@@ -99,9 +101,9 @@ async function stockHist(id){
   }catch(e){if(h===HIST&&$('#shb')){$('#sh_sum').textContent='';$('#shb').textContent='Error: '+e.message}}
 }
 function drawHist(){
-  const h=HIST,q=$('#sh_q').value.trim().toLowerCase(),from=$('#sh_from').value,to=$('#sh_to').value,loaded=h.rows.slice(0,h.max),last=h.rows.find(m=>m.type==='ADJUSTMENT');
-  const list=loaded.filter(m=>(!h.group||moveOf(m)[1]===h.group)&&(!from||m.date>=from)&&(!to||m.date<=to)&&(!q||moveInfo(m).join(' ').toLowerCase().includes(q)));
-  $('#sh_sum').textContent=`${stk(h.id)} ${P[h.id]?.unit||'pc'} on hand. ${last?'Last counted '+dayLabel(last.date,{dateStyle:'medium'}):'Not counted yet'}.`;
+  const h=HIST,q=$('#sh_q').value.trim().toLowerCase(),from=$('#sh_from').value,to=$('#sh_to').value,last=h.rows.find(m=>m.type==='ADJUSTMENT');
+  const list=h.rows.filter(m=>(!h.group||moveOf(m)[1]===h.group)&&(!from||m.date>=from)&&(!to||m.date<=to)&&(!q||moveInfo(m).join(' ').toLowerCase().includes(q)));
+  $('#sh_sum').textContent=`${stk(h.id)} ${P[h.id]?.unit||'pc'} on hand. ${last?'Last counted '+dayLabel(last.date,{dateStyle:'medium'}):h.more?`No count in the latest ${h.rows.length} movements`:'Not counted yet'}.`;
   const groups=[...new Set(Object.values(MOVES).map(m=>m[1]))].filter(g=>g&&h.rows.some(m=>moveOf(m)[1]===g));
   const tabs=$('.hist-tabs'),want=['',...groups];
   if(tabs.children.length!==want.length)tabs.innerHTML=want.map(g=>`<button type="button" data-g="${g}" onclick="HIST.group=this.dataset.g;drawHist()">${g||'All'}</button>`).join('');
@@ -110,10 +112,10 @@ function drawHist(){
   $('#sh_rows').innerHTML=list.map(m=>{
     const[name,sub]=moveInfo(m),n=m.qty||0,head=m.date!==day?`<tr class="day"><th colspan="5" scope="colgroup">${esc(m.date?dayLabel(m.date,{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'No date')}</th></tr>`:'';day=m.date;
     return head+`<tr${m.type==='ADJUSTMENT'?' class="adj"':''}><td>${esc(name)}${sub?`<small class="sub">${esc(sub)}</small>`:''}<td class="r">${n>0?n:''}<td class="r">${n<0?-n:''}<td class="r bal${m.bal<0?' neg':''}">${m.bal}<td>${esc(m.byName||'')}</tr>`}).join('')||`<tr><td colspan="5">${h.rows.length?'No movements match these filters.':'No stock history yet.'}</td></tr>`;
-  $('#sh_info').textContent=`Showing ${list.length} of ${h.rows.length} movements${h.rows.length>h.max?`. Filters cover the latest ${h.max}.`:''}`;
-  $('#sh_more').hidden=h.rows.length<=h.max;
+  $('#sh_info').textContent=`Showing ${list.length} of ${h.more?'the latest ':''}${h.rows.length} movements${h.more?'. Filters cover only these.':''}`;
+  $('#sh_more').hidden=!h.more;
 }
-async function moreHist(){const h=HIST,b=$('#sh_more');b.disabled=true;await loadRefs(h.rows.slice(h.max,h.max+HIST_STEP));h.max+=HIST_STEP;if(h===HIST&&$('#sh_rows')){b.disabled=false;drawHist()}}
+async function moreHist(){const h=HIST,b=$('#sh_more');b.disabled=true;try{await loadMoves(h)}catch(e){toast('Unable to load older movements: '+e.message,6000)}if(h===HIST&&$('#sh_rows')){b.disabled=false;drawHist()}}
 
 /* ---------- adjust stock: one item, from an actual count ---------- */
 function toggleAdjust(){
@@ -130,11 +132,11 @@ async function saveAdjust(e){
   if(!await uiConfirm(v?`Change ${name} from ${sys} to ${counted}? Difference: ${v>0?'+':''}${v}.`:`${name} matches the system at ${counted}. Save this count?`)||h!==HIST||!$('#sh_form')||stockMoved(h))return;
   const bt=fs.batch(),date=today(),r=nid('stockCounts'),mv={pid:h.id,qty:v,counted,type:'ADJUSTMENT',ref:r.id,date,by:me.uid,byName:me.name,cost:P[h.id].cost||0,reason,at:TS};
   bt.set(r,{date,reason,lines:[{pid:h.id,name,sys,counted,v}],by:me.uid,byName:me.name,at:TS});bt.set(nid('movements'),mv);
-  if(v)bt.update(fs.doc('products/'+h.id),{stock:inc(v)});
+  if(v)bt.update(fs.doc('products/'+h.id),{upAt:TS,stock:inc(v)});
   aud(bt,'STOCK_COUNT','products',h.id,{stock:sys},{stock:counted},reason);
   $('#adj_save').disabled=true;const ok=await send(bt,'Count saved.',{col:'stockCounts',id:r.id,label:`Stock count · ${name} · ${counted}`});
   if(h!==HIST||!$('#sh_form'))return;$('#adj_save').disabled=false;
-  if(ok){h.rows=withBalance([mv,...h.rows]);toggleAdjust();drawHist()} // added locally, so the history is not read again
+  if(ok){h.rows=withBalance([mv,...h.rows],counted);toggleAdjust();drawHist()} // added locally, so the history is not read again
 }
 const phHead=nm=>`<thead><tr><th>Date${nm?'<th>Item':''}<th>Type<th class="r">Old<th class="r">New<th class="r">Change<th>Source<th>By</tr></thead>`;
 const phRow=(h,nm)=>`<tr><td>${fmt(h.at)}${nm?`<td>${esc(P[h.pid]?.name)}`:''}<td>${{COST:'Avg cost',BASE:'Base price'}[h.type]||'Selling'}<td class="r">${peso(h.old||0)}<td class="r">${peso(h.new)}<td class="r">${h.old?((h.new-h.old)/h.old*100).toFixed(1)+'%':'—'}<td>${h.src||(h.ref?'Restock':'Manual')}${h.reason?' · '+esc(h.reason):''}<td>${esc(h.byName)}</tr>`;
@@ -143,5 +145,5 @@ async function phist(id){
   try{const s=await C('priceHistory').where('pid','==',id).get(),l=s.docs.map(d=>d.data()).sort((a,b)=>(b.at?.seconds??9e9)-(a.at?.seconds??9e9));
     $('#phb').innerHTML=`<table>${phHead(0)}<tbody>${l.map(h=>phRow(h,0)).join('')||'<tr><td colspan=7>No history available.'}</tbody></table>`}catch(e){$('#phb').textContent=e.message}
 }
-function prices(){return `<h2>Price History <small>latest 200, cost and selling</small></h2><div class="card w"><input id="q" placeholder="Search item…" oninput="filt()" style="margin-bottom:8px"><table>${phHead(1)}<tbody id="tb">${D.map(h=>phRow(h,1)).join('')}</tbody></table></div>`; }
+function prices(){return `<h2>Price History <small>${latest()}, cost and selling</small></h2><div class="card w"><input id="q" placeholder="Search item…" oninput="filt()" style="margin-bottom:8px"><table>${phHead(1)}<tbody id="tb">${D.map(h=>phRow(h,1)).join('')}</tbody></table>${olderBtn()}</div>`; }
 

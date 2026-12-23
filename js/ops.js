@@ -15,7 +15,7 @@ async function postRet(id){
   const up={adj:inc(amt)};ls.forEach(l=>up['rtn.'+l.pid]=inc(l.q));
   if(s.mode==='Charge')up.open=(s.total-s.paid-(s.adj||0)-amt)>0;
   bt.update(fs.doc('sales/'+id),up);
-  ls.filter(l=>l.res).forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.q,type:'SALE_RETURN',ref:r.id,date,by:me.uid,byName:me.name,cost:l.cost,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(l.q)})});
+  ls.filter(l=>l.res).forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.q,type:'SALE_RETURN',ref:r.id,date,by:me.uid,byName:me.name,cost:l.cost,at:TS});bt.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(l.q)})});
   if(await send(bt,'Return recorded.',{col:'returns',id:r.id,label:`Return DR ${s.dr} · ${peso(amt)}`}))closeM();
 }
 
@@ -32,7 +32,7 @@ async function postCount(){
   if(!await uiConfirm(`Post ${df.length} adjustment(s)?`))return;
   const bt=fs.batch(),date=today(),r=nid('stockCounts');
   bt.set(r,{date,reason,lines:ls,by:me.uid,byName:me.name,at:TS});
-  df.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.v,type:'ADJUSTMENT',ref:r.id,date,by:me.uid,byName:me.name,cost:P[l.pid].cost||0,reason,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(l.v)})});
+  df.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.v,type:'ADJUSTMENT',ref:r.id,date,by:me.uid,byName:me.name,cost:P[l.pid].cost||0,reason,at:TS});bt.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(l.v)})});
   aud(bt,'STOCK_COUNT','stockCounts',r.id,null,{adjusted:df.length},reason);
   if(await send(bt,'Adjustments posted.',{col:'stockCounts',id:r.id,label:`Physical count · ${df.length} adjustments`}))go('prod');
 }
@@ -55,6 +55,6 @@ async function runRep(){
   }catch(e){$('#rep').textContent='Error: '+e.message}
 }
 function ledger(){
-  return `<h2>Stock Ledger <small>latest 200, entries cannot be changed</small></h2><div class="card w"><input id="q" placeholder="Search…" oninput="filt()" style="margin-bottom:8px"><table><thead><tr><th>Date<th>Item<th>Type<th class="r">Qty<th class="r">Cost<th>By<th>Reason</tr></thead><tbody id="tb">${D.map(m=>`<tr><td>${esc(m.date)}<td>${esc(P[m.pid]?.name)}<td>${m.type}${m._p?' <span class="tag">pending</span>':''}<td class="r">${m.qty}<td class="r">${peso(m.cost||0)}<td>${esc(m.byName)}<td>${esc(m.reason)}</tr>`).join('')}</tbody></table></div>`;
+  return `<h2>Stock Ledger <small>${latest()}, entries cannot be changed</small></h2><div class="card w"><input id="q" placeholder="Search…" oninput="filt()" style="margin-bottom:8px"><table><thead><tr><th>Date<th>Item<th>Type<th class="r">Qty<th class="r">Cost<th>By<th>Reason</tr></thead><tbody id="tb">${D.map(m=>`<tr><td>${esc(m.date)}<td>${esc(P[m.pid]?.name)}<td>${m.type}${m._p?' <span class="tag">pending</span>':''}<td class="r">${m.qty}<td class="r">${peso(m.cost||0)}<td>${esc(m.byName)}<td>${esc(m.reason)}</tr>`).join('')}</tbody></table>${olderBtn()}</div>`;
 }
 

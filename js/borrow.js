@@ -77,13 +77,13 @@ async function saveSettle(){
   if(await send(bt,'Settled.'))closeM();
 }
 // Reversing the sale of a lent item: they owe the item again, and stock does not move.
-function reopenLent(bt,s){const l=s.lines[0];bt.update(fs.doc('borrows/'+s.borrow),{['paid.'+l.pid]:inc(-l.qty),open:true});bt.update(fs.doc('products/'+l.pid),{lent:inc(l.qty)})}
+function reopenLent(bt,s){const l=s.lines[0];bt.update(fs.doc('borrows/'+s.borrow),{['paid.'+l.pid]:inc(-l.qty),open:true});bt.update(fs.doc('products/'+l.pid),{upAt:TS,lent:inc(l.qty)})}
 async function retB(sid,pid){
   const s=OLD_LENDS.find(x=>x.id===sid),l=s.lines.find(x=>x.pid===pid),out=l.qty-((s.ret||{})[pid]||0),v=Number(await uiPrompt(`How many were returned? (outstanding ${out})`));
   if(!v)return;if(!Number.isInteger(v)||v<1||v>out)return uiAlert(`Enter a quantity from 1 to ${out}.`);
   const date=today(),left=s.lines.reduce((a,x)=>a+x.qty-((s.ret||{})[x.pid]||0),0)-v,bt=fs.batch();
   bt.set(nid('borrowReturns'),{sale:sid,pid,qty:v,date,by:me.uid,byName:me.name,at:TS});
   bt.set(nid('movements'),{pid,qty:v,type:'BORROW_RETURN',ref:sid,date,by:me.uid,byName:me.name,cost:l.cost,at:TS});
-  bt.update(fs.doc('products/'+pid),{stock:inc(v)});bt.update(fs.doc('sales/'+sid),{['ret.'+pid]:inc(v),borrowOpen:left>0});
+  bt.update(fs.doc('products/'+pid),{upAt:TS,stock:inc(v)});bt.update(fs.doc('sales/'+sid),{['ret.'+pid]:inc(v),borrowOpen:left>0});
   if(await send(bt,'Return recorded.')){s.ret={...s.ret,[pid]:((s.ret||{})[pid]||0)+v};soft()}
 }
