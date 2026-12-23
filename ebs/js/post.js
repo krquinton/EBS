@@ -5,7 +5,7 @@ const stamp=()=>({by:me.uid,byName:me.name,at:TS});
 function buildSale(s){ // UUID transaction ID; external document numbers are optional
   const r=transactionRef('sales'),bt=fs.batch(),total=s.lines.reduce((a,l)=>a+l.qty*l.price,0),{date,customer,account,mode,dr,po,si,notes}=s;
   bt.set(r,{date,customer,customerId:s.customerId,account,accountId:s.accountId,mode,dr,po,si,notes,lines:s.lines,total,negReason:s.negReason,paid:0,open:mode==='Charge',borrowOpen:false,ret:{},...stamp()});
-  s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:-l.qty,type:mode==='Lost'?'LOSS':'SALE',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{stock:inc(-l.qty)})});
+  s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:-l.qty,type:mode==='Lost'?'LOSS':'SALE',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(-l.qty)})});
   return{bt,id:r.id,total,meta:{col:'sales',id:r.id,label:`Sale DR ${dr||'-'} · ${customer} · ${peso(total)}`,payload:JSON.stringify({date,customer,account,mode,dr,po,si,notes,lines:s.lines.map(l=>({pid:l.pid,qty:l.qty,price:l.price}))})}};
 }
 function buildRestock(s){ // supplier is its record: id, name, lastDate. Reads the current stock and cost from P for the average cost
@@ -17,7 +17,7 @@ function buildRestock(s){ // supplier is its record: id, name, lastDate. Reads t
     l.oldCost=p.cost||0;l.oldPrice=p.price||0;l.oldBase=basePrice(p);
     const landed=l.qty*l.cost+l.alloc,have=Math.max(0,stk(l.pid)),avg=Math.round((have*l.oldCost+landed)/(have+l.qty));l.landedUnit=Math.round(landed/l.qty);
     bt.set(nid('movements'),{pid:l.pid,qty:l.qty,type:'RESTOCK',ref:r.id,date,cost:l.landedUnit,...stamp()});
-    const up={cost:avg,base:l.cost,stock:inc(l.qty)};if(l.np!==null)Object.assign(up,{price:l.np,priceWas:l.oldPrice,priceAt:today()});bt.update(fs.doc('products/'+l.pid),up);
+    const up={cost:avg,base:l.cost,stock:inc(l.qty)};if(l.np!==null)Object.assign(up,{price:l.np,priceWas:l.oldPrice,priceAt:today()});bt.update(fs.doc('products/'+l.pid),{...up,upAt:TS});
     log('COST',l.oldCost,avg);
     if(l.cost!==l.oldBase)log('BASE',l.oldBase,l.cost);
     if(l.np!==null)log('SELLING',l.oldPrice,l.np);
@@ -28,7 +28,7 @@ function buildRestock(s){ // supplier is its record: id, name, lastDate. Reads t
 }
 function buildPrice(pid,price,reason){
   const bt=fs.batch(),h=nid('priceHistory'),old=P[pid].price;
-  bt.update(fs.doc('products/'+pid),{price,priceWas:old||0,priceAt:today()});bt.set(h,{pid,type:'SELLING',old,new:price,src:'Manual',reason,...stamp()});
+  bt.update(fs.doc('products/'+pid),{upAt:TS,price,priceWas:old||0,priceAt:today()});bt.set(h,{pid,type:'SELLING',old,new:price,src:'Manual',reason,...stamp()});
   aud(bt,'PRICE_CHANGE','products',pid,{price:old},{price},reason);
   return{bt,meta:{col:'priceHistory',id:h.id,label:`Price ${P[pid].name} · ${peso(price)}`}};
 }
@@ -47,12 +47,12 @@ function buildBorrow({dir,partner,partnerId,date,due,notes,lines:input}){ // a l
   const r=transactionRef('borrows'),bt=fs.batch(),n=dir==='in'?1:-1;
   bt.set(r,{dir,partner,partnerId,date,due,notes,lines,...prices,ret:{},paid:{},open:true,...stamp()});
   const at=l=>dir!=='in'?{}:l.price>0?{oweAt:l.price}:!((P[l.pid].owe||0)>0)&&P[l.pid].oweAt?{oweAt:0}:{};
-  input.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:n*l.qty,type:dir==='in'?'BORROW_IN':'LEND_OUT',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{stock:inc(n*l.qty),[IN_OUT[dir].field]:inc(l.qty),...at(l)})});
+  input.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:n*l.qty,type:dir==='in'?'BORROW_IN':'LEND_OUT',ref:r.id,date,cost:l.cost,...stamp()});bt.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(n*l.qty),[IN_OUT[dir].field]:inc(l.qty),...at(l)})});
   return{bt,id:r.id,meta:{col:'borrows',id:r.id,label:`${IN_OUT[dir].title} · ${partner} · ${listed(lines)}`}};
 }
 function buildLenderPrice({b,l,price}){
   const pid=l.pid,bt=fs.batch(),x=p=>({item:l.name,price:p});
-  bt.update(fs.doc('borrows/'+b.id),{['prices.'+pid]:price});bt.update(fs.doc('products/'+pid),{oweAt:price});
+  bt.update(fs.doc('borrows/'+b.id),{['prices.'+pid]:price});bt.update(fs.doc('products/'+pid),{upAt:TS,oweAt:price});
   aud(bt,'LENDER_PRICE','borrows',b.id,x(lentAt(b,pid)),x(price),'');
   return{bt,meta:{col:'borrows',id:b.id,label:`Lender's price ${l.name} · ${b.partner} · ${peso(price)}`}};
 }
@@ -72,7 +72,7 @@ function buildSettle({b,l,kind,q,price,date,mode,list}){ // list: the open borro
     const next=list.filter(x=>x.id!==b.id&&x.dir==='in'&&lentAt(x,pid)&&x.lines.some(y=>y.pid===pid&&leftOf(x,y)>0)).sort((x,y)=>x.date<y.date?1:-1)[0],now=next?lentAt(next,pid):0;
     if(now!==(P[pid].oweAt||0))up.oweAt=now;
   }
-  bt.set(h,log);bt.update(fs.doc('products/'+pid),up);
+  bt.set(h,log);bt.update(fs.doc('products/'+pid),{...up,upAt:TS});
   bt.update(fs.doc('borrows/'+b.id),{[(kind==='item'?'ret.':'paid.')+pid]:inc(q),open:b.lines.reduce((n,x)=>n+leftOf(b,x),0)>q});
   return{bt,meta:{col:'borrowReturns',id:h.id,label:`${IN_OUT[b.dir].item} · ${b.partner} · ${l.name}`}};
 }

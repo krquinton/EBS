@@ -49,11 +49,11 @@ async function edit(p, now, was = {}) {
   await new Function(...Object.keys(env), read('products.js') + ";return saveProduct('p')")(...Object.values(env));
   return { alerts, n: writes.length, kinds: writes.map(w => w[0]), get: k => writes.find(w => w[0] === k)?.[1] };
 }
-r = await edit({}, { ex: true, ew: 'why' }); assert.deepEqual(r.get('products/p'), { special: true }); assert.deepEqual(r.get('PRODUCT_EDIT'), { before: { special: false }, after: { special: true } });
-r = await edit({ special: true }, { ex: false, ew: 'why' }); assert.deepEqual(r.get('products/p'), { special: false });
-r = await edit({}, { ep: '950', ew: 'why' }); assert.deepEqual(r.get('products/p'), { price: 95000, priceWas: 90000, priceAt: '2026-12-22' }); assert.deepEqual(r.kinds, ['priceHistory', 'PRICE_CHANGE', 'products/p']);
-r = await edit({}, { ec: '510', ew: 'why' }); assert.deepEqual(r.get('products/p'), { cost: 51000 }); assert.deepEqual(r.kinds, ['priceHistory', 'COST_ADJUST', 'products/p']);
-r = await edit({ cost: 60000 }, { en: 'Valve 2', ew: 'why' }); assert.deepEqual(r.get('products/p'), { name: 'Valve 2' }); // a restock moved the cost while the form was open
+r = await edit({}, { ex: true, ew: 'why' }); assert.deepEqual(r.get('products/p'), { upAt: 0, special: true }); assert.deepEqual(r.get('PRODUCT_EDIT'), { before: { special: false }, after: { special: true } });
+r = await edit({ special: true }, { ex: false, ew: 'why' }); assert.deepEqual(r.get('products/p'), { upAt: 0, special: false });
+r = await edit({}, { ep: '950', ew: 'why' }); assert.deepEqual(r.get('products/p'), { upAt: 0, price: 95000, priceWas: 90000, priceAt: '2026-12-22' }); assert.deepEqual(r.kinds, ['priceHistory', 'PRICE_CHANGE', 'products/p']);
+r = await edit({}, { ec: '510', ew: 'why' }); assert.deepEqual(r.get('products/p'), { upAt: 0, cost: 51000 }); assert.deepEqual(r.kinds, ['priceHistory', 'COST_ADJUST', 'products/p']);
+r = await edit({ cost: 60000 }, { en: 'Valve 2', ew: 'why' }); assert.deepEqual(r.get('products/p'), { upAt: 0, name: 'Valve 2' }); // a restock moved the cost while the form was open
 r = await edit({}, { ep: '950', ew: 'why', hide: ['en', 'es', 'eu', 'er', 'ex', 'ec'] }); assert.equal(r.get('products/p').price, 95000);
 for (const bad of [{ ew: 'why' }, { ep: '950' }, { ep: '-1', ew: 'why' }, { ec: '-1', ew: 'why' }, { es: 'x1', ew: 'why' }, { en: ' ', ew: 'why' }]) { r = await edit({}, bad); assert.equal(r.n, 0); assert.equal(r.alerts.length, 1); }
 console.log('special order checks passed');

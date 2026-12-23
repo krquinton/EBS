@@ -17,6 +17,7 @@
     { "collectionGroup": "sales", "fieldPath": "customer", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }] },
     { "collectionGroup": "sales", "fieldPath": "at", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }] },
     { "collectionGroup": "movements", "fieldPath": "*", "indexes": [] },
+    { "collectionGroup": "movements", "fieldPath": "type", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }] },
     { "collectionGroup": "movements", "fieldPath": "pid", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }] },
     { "collectionGroup": "movements", "fieldPath": "at", "indexes": [{ "order": "DESCENDING", "queryScope": "COLLECTION" }] },
     { "collectionGroup": "priceHistory", "fieldPath": "*", "indexes": [] },
@@ -43,6 +44,7 @@
     { "collectionGroup": "supplierPayments", "fieldPath": "supplierId", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }] },
     { "collectionGroup": "borrowReturns", "fieldPath": "*", "indexes": [] },
     { "collectionGroup": "stockCounts", "fieldPath": "*", "indexes": [] },
-    { "collectionGroup": "products", "fieldPath": "*", "indexes": [] }
+    { "collectionGroup": "products", "fieldPath": "*", "indexes": [] },
+    { "collectionGroup": "products", "fieldPath": "upAt", "indexes": [{ "order": "ASCENDING", "queryScope": "COLLECTION" }] }
   ]
 }

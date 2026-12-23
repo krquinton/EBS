@@ -8,6 +8,13 @@ const auth=firebase.auth(),fs=firebase.firestore(),TS=firebase.firestore.FieldVa
 if(EMU){auth.useEmulator('http://127.0.0.1:9099',{disableWarnings:true});fs.useEmulator('127.0.0.1',8787)}
 fs.enablePersistence({synchronizeTabs:true}).catch(()=>{}); // offline cache + durable write queue (IndexedDB)
 const $=s=>document.querySelector(s),C=n=>fs.collection(n),nid=n=>fs.collection(n).doc();
+// Customers and suppliers for the forms: one server read a day per device, then the saved copy. The day's record count catches a saved copy that lost records.
+async function dayList(col,force){
+  const key='day.'+col,q=C(col).limit(500),[day,n]=(localStorage[key]||'').split(':');let s;
+  if(!force&&day===today())s=await q.get({source:'cache'}).catch(()=>null);
+  if(!s||s.empty||s.size<Number(n)){s=await q.get(force?{source:'server'}:{});if(!s.metadata.fromCache)localStorage[key]=today()+':'+s.size}
+  return s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.active!==false).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+}
 const uuid=()=>globalThis.crypto?.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
 const transactionRef=n=>fs.collection(n).doc(uuid());
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,7 +49,7 @@ const PERMS=[ // key, label, roles that have it by default
  ['expenses','Approve requests, expenses and closing the day','admin']];
 const defaultPerms=role=>Object.fromEntries(PERMS.map(([k,,r])=>[k,role==='superadmin'||r.split(' ').includes(role)]));
 const can=(...keys)=>me.role==='superadmin'||keys.some(k=>me.perms?.[k]===true);
-const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],expenses:['expenses'],employees:['payroll'],users:[]};
+const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],expenses:['expenses'],employees:['payroll'],users:[],settings:[]};
 const canPage=p=>!PAGE_PERMS[p]||can(...PAGE_PERMS[p]);
 const canSeeSales=()=>can('sales','saleAdmin','reports');
 const stk=i=>P[i]?.stock||0;

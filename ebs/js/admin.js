@@ -5,7 +5,7 @@ async function voidSale(id){
   if(!await cashFree(saleCash(s)?[s.date]:[]))return;
   if(!await uiConfirm(`Reverse DR ${s.dr||'—'} (${peso(s.total)})? ${s.borrow?'The item goes back to They owe on the Borrow page. Stock does not change.':'This restores stock and retains the transaction in history.'}`))return;const why=await uiPrompt('Reason for voiding (required)');if(!why)return;
   const bt=fs.batch(),date=today();
-  if(s.borrow)reopenLent(bt,s);else s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.qty,type:'REVERSAL',ref:id,date,by:me.uid,byName:me.name,cost:l.cost,reason:why,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(l.qty)})});
+  if(s.borrow)reopenLent(bt,s);else s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.qty,type:'REVERSAL',ref:id,date,by:me.uid,byName:me.name,cost:l.cost,reason:why,at:TS});bt.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(l.qty)})});
   bt.update(fs.doc('sales/'+id),{rev:{by:me.uid,byName:me.name,reason:why,date},open:false,borrowOpen:false});
   aud(bt,'SALE_VOID','sales',id,{dr:s.dr,total:s.total},{voided:true},why);send(bt,s.borrow?'Payment reversed. The item is open again on the Borrow page.':'Sale voided. The reversal is in the stock ledger.');
 }
@@ -16,7 +16,7 @@ async function reconcile(){
     const s=await C('movements').get({source:'server'}),sum={};s.forEach(d=>{const m=d.data();sum[m.pid]=(sum[m.pid]||0)+m.qty});
     const bad=ids().filter(i=>(sum[i]||0)!==stk(i));if(!bad.length)return uiAlert('All stock matches the ledger.');
     if(!await uiConfirm(bad.map(i=>`${P[i].name}: stock ${stk(i)}, ledger ${sum[i]||0}`).join('\n')+'\n\nSet stock to match the ledger?'))return;
-    const bt=fs.batch();bad.forEach(i=>{bt.update(fs.doc('products/'+i),{stock:sum[i]||0});aud(bt,'RECONCILE','products',i,{stock:stk(i)},{stock:sum[i]||0},'Ledger reconcile')});send(bt,'Stock reconciled.');
+    const bt=fs.batch();bad.forEach(i=>{bt.update(fs.doc('products/'+i),{upAt:TS,stock:sum[i]||0});aud(bt,'RECONCILE','products',i,{stock:stk(i)},{stock:sum[i]||0},'Ledger reconcile')});send(bt,'Stock reconciled.');
   }catch(e){uiAlert(e.message)}
 }
 function conflicts(){
@@ -35,7 +35,7 @@ async function resolveC(id){
   aud(bt,'CONFLICT_RESOLVE','syncConflicts',id,{status:'OPEN'},{status:'RESOLVED',resolution:a},r);send(bt,'Resolved.');
 }
 function audit(){
-  return `<h2>Audit Log <small>latest 200</small></h2><div class="card w"><input id="q" placeholder="Search…" oninput="filt()" style="margin-bottom:8px"><table><thead><tr><th>Date<th>Who<th>Action<th>Record<th>Before → After<th>Reason</tr></thead><tbody id="tb">${D.map(a=>`<tr><td>${fmt(a.at)}<td>${esc(a.byName)} (${esc(a.role)})<td>${esc(a.action)}<td>${esc(a.entity)}/${esc(String(a.eid||'').slice(0,6))}<td><small>${esc(JSON.stringify(a.before))} → ${esc(JSON.stringify(a.after))}</small><td>${esc(a.reason)}</tr>`).join('')}</tbody></table></div>`;
+  return `<h2>Audit Log <small>${latest()}</small></h2><div class="card w"><input id="q" placeholder="Search…" oninput="filt()" style="margin-bottom:8px"><table><thead><tr><th>Date<th>Who<th>Action<th>Record<th>Before → After<th>Reason</tr></thead><tbody id="tb">${D.map(a=>`<tr><td>${fmt(a.at)}<td>${esc(a.byName)} (${esc(a.role)})<td>${esc(a.action)}<td>${esc(a.entity)}/${esc(String(a.eid||'').slice(0,6))}<td><small>${esc(JSON.stringify(a.before))} → ${esc(JSON.stringify(a.after))}</small><td>${esc(a.reason)}</tr>`).join('')}</tbody></table>${olderBtn()}</div>`;
 }
 function toggleU(u,v){const bt=fs.batch();bt.update(fs.doc('users/'+u),{active:v});aud(bt,v?'USER_ENABLE':'USER_DISABLE','users',u,{active:!v},{active:v},'');bt.commit().catch(x=>uiAlert(x.message))}
 
@@ -81,7 +81,7 @@ async function doImport(){
       const ch=ok.slice(i,i+100),bt=fs.batch();
       ch.forEach(x=>{
         const r=nid('products'),cost=toC(x.cost),price=toC(x.price);
-        bt.set(r,{name:x.name,sku:x.sku,unit:x.unit,restock:x.level,price,cost,stock:x.stock,active:true,by:me.uid,at:TS});
+        bt.set(r,{name:x.name,sku:x.sku,unit:x.unit,restock:x.level,price,cost,stock:x.stock,active:true,by:me.uid,at:TS,upAt:TS});
         if(cost>0)bt.set(nid('priceHistory'),{pid:r.id,type:'COST',old:0,new:cost,src:'Import',by:me.uid,byName:me.name,at:TS});
         if(price>0)bt.set(nid('priceHistory'),{pid:r.id,type:'SELLING',old:0,new:price,src:'Import',by:me.uid,byName:me.name,at:TS});
         if(x.stock>0)bt.set(nid('movements'),{pid:r.id,qty:x.stock,type:'OPENING',ref:r.id,date,by:me.uid,byName:me.name,cost,at:TS});

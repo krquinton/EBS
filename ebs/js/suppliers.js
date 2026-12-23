@@ -119,13 +119,14 @@ async function importSuppliers(){
 }
 
 /* ---------- supplier choice in the Restock form ---------- */
-async function loadSupplierOptions(pick=''){
-  try{if(!supplierCache.length)supplierCache=supDocs(await C('suppliers').orderBy('name').limit(500).get()).filter(s=>s.active!==false)}catch(e){uiAlert('Unable to load suppliers: '+e.message)}
+async function loadSupplierOptions(pick='',force=false){
+  try{if(force||!supplierCache.length)supplierCache=await dayList('suppliers',force)}catch(e){uiAlert('Unable to load suppliers: '+e.message)}
   const box=$('#r_sup');if(!box)return;
-  box.innerHTML=`<option value="">Select supplier</option>${supplierCache.map(s=>`<option value="${esc(s.id)}" ${s.id===pick?'selected':''}>${esc(s.name)}</option>`).join('')}<option value="+">+ Add new supplier</option>`;if(pick)setDue();
+  box.innerHTML=`<option value="">Select supplier</option>${supplierCache.map(s=>`<option value="${esc(s.id)}" ${s.id===pick?'selected':''}>${esc(s.name)}</option>`).join('')}<option value="+">+ Add new supplier</option><option value="~">Refresh list</option>`;if(pick)setDue();
 }
 const setDue=()=>{const s=supplierCache.find(x=>x.id===$('#r_sup').value);$('#r_due').value=s?.terms?anlAdd($('#r_date').value||today(),s.terms):''};
 async function pickSupplier(){
+  if($('#r_sup').value==='~')return loadSupplierOptions('',true);
   if($('#r_sup').value!=='+')return setDue();
   $('#r_sup').value='';const name=(await uiPrompt('Supplier name')||'').trim();if(!name)return;
   let s=supplierCache.find(x=>supName(x.name)===supName(name));

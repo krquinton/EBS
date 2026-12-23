@@ -26,7 +26,7 @@ const refused = (x, text) => { assert.equal(x.writes.length, 0, 'wrote: ' + JSON
 
 // less of one item, one removed, one added: each moves its own stock, and the sale keeps the cost it was sold at
 let x = await edit((R, x) => { R[0].qty = '1'; R.splice(1, 1); R.push({ pid: 'c', qty: '2', price: '0.70' }) });
-assert.deepEqual([x.get('products/a'), x.get('products/b'), x.get('products/c')], [[{ stock: { inc: 1 } }], [{ stock: { inc: 3 } }], [{ stock: { inc: -2 } }]]);
+assert.deepEqual([x.get('products/a'), x.get('products/b'), x.get('products/c')], [[{ upAt: 'TS', stock: { inc: 1 } }], [{ upAt: 'TS', stock: { inc: 3 } }], [{ upAt: 'TS', stock: { inc: -2 } }]]);
 assert.equal(x.get('sales/s')[0].total, 240); assert.deepEqual(x.get('sales/s')[0].lines.map(l => l.cost), [50, 40]);
 assert.equal(x.get('movements').length, 3); assert.ok(x.get('movements').every(m => m.type === 'SALE_EDIT_ADJUSTMENT' && m.reason === 'typo')); assert.equal(x.get('SALE_EDIT')[0].why, 'typo');
 x = await edit(null, { field: { es_dr: '2' } }); assert.deepEqual(x.writes.map(w => w[0]), ['sales/s', 'SALE_EDIT']); // no item changed, no stock movement
@@ -51,9 +51,9 @@ assert.ok((await edit(less, { sale: { mode: 'Check' }, field: { es_mode: 'Check'
 
 // delete
 async function remove(opt = {}) { const x = app(opt); await x.api.deleteSale('s'); x.text = x.el('md').innerHTML; if (!x.alerts.length) { x.el('dw').value = opt.why ?? 'double entry'; await x.api.confirmDelete() } return x }
-x = await remove(); assert.deepEqual([x.get('products/a'), x.get('products/b')], [[{ stock: { inc: 2 } }], [{ stock: { inc: 3 } }]]); assert.equal(x.get('sales/s')[0].deleted, true); assert.match(x.text, /Goes down by<\/span><b>P5/);
+x = await remove(); assert.deepEqual([x.get('products/a'), x.get('products/b')], [[{ upAt: 'TS', stock: { inc: 2 } }], [{ upAt: 'TS', stock: { inc: 3 } }]]); assert.equal(x.get('sales/s')[0].deleted, true); assert.match(x.text, /Goes down by<\/span><b>P5/);
 const db = { payments: [{ id: 'p', sale: 's', method: 'Cash', amount: 300, date: '2026-12-23' }], returns: [{ id: 'r', sale: 's', mode: 'Charge', amount: 100, date: '2026-12-23' }, { id: 'other', sale: 'z', mode: 'Cash', amount: 9, date: '2026-12-23' }] };
-x = await remove({ sale: owed, db }); assert.deepEqual([x.get('products/a'), x.get('products/b')], [[{ stock: { inc: 1 } }], [{ stock: { inc: 3 } }]]); // one piece came back earlier
+x = await remove({ sale: owed, db }); assert.deepEqual([x.get('products/a'), x.get('products/b')], [[{ upAt: 'TS', stock: { inc: 1 } }], [{ upAt: 'TS', stock: { inc: 3 } }]]); // one piece came back earlier
 assert.deepEqual([x.get('payments/p'), x.get('returns/r'), x.get('returns/other')], [[{ cancelled: true }], [{ cancelled: true }], []]); assert.match(x.text, /Goes down by<\/span><b>P3/);
 refused(await remove({ sale: owed, db: { ...db, payments: [{ ...db.payments[0], date: '2026-12-20' }] }, days: ['2026-12-22'] }), /already counted/);
 refused(await remove({ days: ['2026-12-23'] }), /Reopen/); refused(await remove({ online: false }), /internet/); refused(await remove({ why: ' ' }), /reason/i); refused(await remove({ sale: { borrow: 'b' } }), /Borrow page/);

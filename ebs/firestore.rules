@@ -14,6 +14,13 @@ service cloud.firestore {
     // The store's day in Manila (UTC+8). d is "YYYY-MM-DD".
     function isToday(d) { let p = d.split('-'); return timestamp.date(int(p[0]), int(p[1]), int(p[2])) == (request.time + duration.value(8, 'h')).date(); }
 
+    // Settings > Delete data. The records of past deletes always stay.
+    match /{col}/{id} {
+      allow delete: if sup() && col in ['sales','payments','returns','restocks','supplierPayments','borrows','borrowReturns','suppliers','products','priceHistory','stockCounts','movements','expenses','cashRequests','cashDays','employees','employeePay','timesheets','payrolls','cashAdvances','savings','auditLogs','syncConflicts','checks']
+        && !(col == 'auditLogs' && resource.data.get('action', '') == 'DATA_DELETE');
+    }
+    match /{path=**}/accounts/{id} { allow read: if sup(); }
+
     match /users/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || sup());
       allow create: if request.resource.data.role in ['superadmin','admin','inventory','encoder'] && (sup() ||
@@ -37,11 +44,12 @@ service cloud.firestore {
     }
     match /products/{id} {
       // Paying a partner store for borrowed items sets their cost: only the cost, and only while what we owe goes down.
-      function paysBorrowed() { return can('sales') && changed().hasOnly(['owe','cost','oweAt']) && request.resource.data.owe >= 0 && request.resource.data.owe < resource.data.get('owe', 0); }
+      function paysBorrowed() { return can('sales') && changed().hasOnly(['owe','cost','oweAt','upAt']) && request.resource.data.owe >= 0 && request.resource.data.owe < resource.data.get('owe', 0); }
       allow read: if act();
       allow create: if can('products') && request.resource.data.keys().hasAll(['name','price','cost','stock']);
       // Each group of fields needs its own permission. Restock moves the average cost, so it may write cost.
-      allow update: if changed().hasOnly(['stock','owe','oweAt','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','special','minUp','active','deletedAt','deletedBy','deleteReason'])
+      allow update: if changed().hasOnly(['stock','owe','oweAt','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','special','minUp','active','deletedAt','deletedBy','deleteReason','upAt'])
+        && (!changed().hasAny(['upAt']) || (act() && request.resource.data.upAt == request.time)) // server time of the last change; apps without it are still accepted
         && (!changed().hasAny(['stock']) || can('sales') || can('restock') || can('count') || can('saleAdmin') || can('reverse'))
         && (!changed().hasAny(['cost','base']) || can('cost') || can('restock') || can('reverse') || paysBorrowed())
         && (!changed().hasAny(['owe','oweAt','lent']) || can('sales') || can('saleAdmin'))

@@ -30,7 +30,7 @@ async function anlSetMin(pid){
   const p=P[pid],old=pid?p.minUp??null:anlMinOf(ANL),v=await uiPrompt(pid?tx(`Lowest markup allowed for ${p.name}, in %. Leave blank to use the minimum for all items (${anlMinOf(ANL)}%).`,`Pinakamababang patong ng ${p.name}, sa %. Iwanang blangko para gamitin ang minimum sa lahat (${anlMinOf(ANL)}%).`):tx('Lowest markup allowed for all items, in %. Items with their own minimum do not change.','Pinakamababang patong sa lahat ng paninda, sa %. Hindi magbabago ang may sariling minimum.'),old??'');if(v===null)return;
   const n=anlPct(v);if(Number.isNaN(n)||(n===null&&!pid))return uiAlert(tx('Enter a number from 0 to 1000.','Maglagay ng numero mula 0 hanggang 1000.'));if(n===old)return;
   const bt=fs.batch();
-  if(pid)bt.update(fs.doc('products/'+pid),{minUp:n??firebase.firestore.FieldValue.delete()});else bt.set(fs.doc('meta/pricing'),{minUp:n,by:me.uid,byName:me.name,at:TS});
+  if(pid)bt.update(fs.doc('products/'+pid),{upAt:TS,minUp:n??firebase.firestore.FieldValue.delete()});else bt.set(fs.doc('meta/pricing'),{minUp:n,by:me.uid,byName:me.name,at:TS});
   aud(bt,'MIN_MARKUP',pid?'products':'meta',pid||'pricing',{minUp:old},{minUp:n});
   if(await send(bt,tx('Minimum saved.','Na-save ang minimum.'))){
     if(!pid){ANL.minUp=n;anlStore(ANL)}else if(P[pid]){if(n===null)delete P[pid].minUp;else P[pid].minUp=n} // offline, the product listener comes after this

@@ -14,6 +14,7 @@ async function postRest(){
   const other=toC(g('r_other')),del=toC(g('r_del')),charges=other+del,sub=lines.reduce((a,l)=>a+l.qty*l.cost,0),total=sub+charges;
   if(!(charges>=0))return uiAlert('Invalid charges.');
   if(!await uiConfirm(`Post restock for ${peso(total)}?`))return;
+  try{const d=await fs.doc('suppliers/'+s.id).get();if(d.exists)Object.assign(s,d.data())}catch(_){} // 1 read: the saved list can be a day old, and this needs the last restock date and tax settings
   const {bt,meta,rec}=buildRestock({date,supplier:s,due:g('r_due'),ref:g('r_ref'),notes:g('r_notes'),other,delivery:del,lines});
   $('#pb').disabled=true;
   if(await send(bt,'Restock posted successfully.',meta)){closeM();if(payNow&&total)openSupPay([rec],s,null)}else $('#pb').disabled=false;

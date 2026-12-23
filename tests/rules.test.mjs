@@ -113,6 +113,13 @@ for (const [name, [run, ...need]] of Object.entries(ops)) {
   for (const u of ['none', 'off', 'stranger']) check(`${name} as ${u}`, await run(u), false);
   if (need.length) check(`${name} as superadmin`, await run('boss'), true);
 }
+const timed = w => ({ ...w, updateTransforms: [{ fieldPath: 'upAt', setToServerValue: 'REQUEST_TIME' }] });
+check('encoder can sell with the change time', await commit('encoder', [timed(upd('products/p', { stock: ++seq }))]), true);
+check('encoder can pay for a borrowed item with the change time', await commit('encoder', [timed(upd('products/owed', { cost: ++seq, oweAt: seq, owe: 100000 - seq }))]), true);
+check('admin can change price and stock of one item in one batch', await commit('admin', [timed(upd('products/p', { stock: ++seq })), timed(upd('products/p', { cost: ++seq }))]), true);
+check('change time does not add permission', await commit('encoder', [timed(upd('products/p', { price: ++seq }))]), false);
+check('change time must be the server time', await commit('encoder', [upd('products/p', { stock: ++seq, upAt: 5 })]), false);
+for (const u of ['off', 'stranger']) check('change time as ' + u, await commit(u, [timed(upd('products/p', {}))]), false);
 check('encoder cannot change cost while owe goes up', await commit('encoder', [upd('products/owed', { cost: ++seq, owe: 200000 })]), false);
 check('encoder cannot change cost and stock while paying', await commit('encoder', [upd('products/owed', { cost: ++seq, stock: 99, owe: 1 })]), false);
 check('inventory cannot change supplier bank details', await commit('inventory', [upd('suppliers/v', { bank: 'mine' })]), false);
@@ -155,5 +162,14 @@ check('undo a payroll once', await commit('admin', [upd('payrolls/big', { undone
 // biggest batches the app sends: a 100-product import and a 60-line sale
 check('100-product import', await commit('inventory', Array.from({ length: 100 }, (_, i) => [set(`products/i${i}`, { name: 'n', price: 1, cost: 1, stock: 1 }), set(`priceHistory/a${i}`, { by: 'inventory' }), set(`priceHistory/b${i}`, { by: 'inventory' }), set(`movements/i${i}`, { type: 'OPENING', qty: 1, by: 'inventory' })]).flat()), true);
 check('60-line sale', await commit('admin', [set('sales/big', { total: 1, lines: [1], by: 'admin' }), ...Array.from({ length: 60 }, (_, i) => [set(`movements/s${i}`, { type: 'SALE', qty: -1, by: 'admin' }), upd(`products/i${i}`, { stock: 0 })]).flat()]), true);
+// Settings > Delete data: superadmin only
+const wiped = ['sales', 'payments', 'returns', 'restocks', 'supplierPayments', 'borrows', 'borrowReturns', 'customers', 'customers/c/accounts', 'suppliers', 'products', 'priceHistory', 'stockCounts', 'movements', 'expenses', 'cashRequests', 'cashDays', 'employees', 'employeePay', 'timesheets', 'payrolls', 'cashAdvances', 'savings', 'auditLogs', 'syncConflicts', 'checks'];
+await commit('root', wiped.map(c => set(c + '/wipe', { date: '2020-01-01', action: 'X', by: 'x' })));
+for (const c of wiped) { for (const u of ['admin', 'encoder', 'off', 'stranger']) check(`${u} deletes from ${c}`, await commit(u, [del(c + '/wipe')]), false); check(`superadmin deletes from ${c}`, await commit('boss', [del(c + '/wipe')]), true) }
+await commit('root', [set('auditLogs/kept', { action: 'DATA_DELETE', by: 'boss' })]); check('the record of a delete stays', await commit('boss', [del('auditLogs/kept')]), false);
+for (const p of ['meta/app', 'meta/pricing', 'users/boss']) check('superadmin deletes ' + p, await commit('boss', [del(p)]), false);
+const accounts = async u => (await fetch(`${B}:runQuery`, { method: 'POST', headers: head(u), body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'accounts', allDescendants: true }] } }) })).status;
+check('superadmin reads all accounts', await accounts('boss'), true); check('admin reads all accounts', await accounts('admin'), false);
+await commit('root', [...Array(400).keys()].map(i => set('movements/w' + i, { qty: 1, by: 'x' }))); check('400 deletes in one batch', await commit('boss', [...Array(400).keys()].map(i => del('movements/w' + i))), true);
 console.log(bad ? `${bad} of ${n} checks FAILED` : `all ${n} checks passed`);
 process.exit(bad ? 1 : 0);

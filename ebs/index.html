@@ -44,6 +44,7 @@
 <a href="#" data-p="audit" onclick="go('audit');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg><span>Audit Log</span></a>
 <a href="#" data-p="analytics" onclick="go('analytics');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 15l5-5 4 3 7-8M15 5h5v5"/></svg><span>Analytics</span></a>
 <a id="nu" href="#" data-p="users" onclick="go('users');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6zM8.5 16.5a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="10" r="2"/></svg><span>Users</span></a>
+<a href="#" data-p="settings" onclick="go('settings');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></a>
 </div>
 </nav></aside>
 <section><header><span class="hl"><button id="navBtn" type="button" aria-label="Sidebar" aria-controls="nav" title="Collapse or expand sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg></button><span id="net"></span></span><span class="hr"><button id="bell" type="button" aria-controls="panel" hidden onclick="setBell(!BELL)"></button><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span><div id="panel" hidden></div></header>
@@ -73,5 +74,6 @@
 <script src="js/analytics.js"></script>
 <script src="js/expenses.js"></script>
 <script src="js/payroll.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/main.js"></script>
 </body></html>
