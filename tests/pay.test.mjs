@@ -3,7 +3,7 @@ import assert from 'assert/strict';
 import { readFileSync } from 'fs';
 const src = readFileSync(new URL('../ebs/js/pay.js', import.meta.url), 'utf8');
 const audits = [], env = { fs: { doc: p => p }, me: { uid: 'u', name: 'U' }, TS: 'TS', aud: (...a) => audits.push(a) };
-const { weekOf, weekName, addDay, okHours, payBasic, payHourly, payLine, badLine, payCuts, cashNow, buildHours } = new Function(...Object.keys(env), src + ';return{weekOf,weekName,addDay,okHours,payBasic,payHourly,payLine,badLine,payCuts,cashNow,buildHours}')(...Object.values(env));
+const { weekOf, weekName, addDay, okHours, payBasic, payHourly, payLine, badLine, payCuts, cashNow, buildHours, setFinal } = new Function(...Object.keys(env), src + ';return{weekOf,weekName,addDay,okHours,payBasic,payHourly,payLine,badLine,payCuts,cashNow,buildHours,setFinal}')(...Object.values(env));
 
 // weeks
 assert.equal(weekOf('2026-12-14'), '2026-12-19'); assert.equal(weekOf('2026-12-19'), '2026-12-19'); assert.equal(weekOf('2026-12-20'), '2026-12-19'); assert.equal(weekOf('2026-12-21'), '2026-12-26');
@@ -34,4 +34,6 @@ let w = save(null, { e: { 0: 8 }, r: { 0: 0 } }, [0]); assert.equal(w[0], 'times
 const sheet = { hrs: { e: { 0: 8 }, r: { 0: 0 } }, saved: { 0: true } };
 w = save(sheet, { e: { 0: 7 }, r: { 0: 0 } }, [0]); assert.deepEqual(w[1].hrs, { e: { 0: 7 } }); assert.deepEqual(audits.pop().slice(1, 6), ['HOURS_EDIT', 'timesheets', day, { 'A, Mon': 8 }, { 'A, Mon': 7 }]);
 w = save(sheet, { e: { 0: 8 }, r: { 0: 0 } }, [0]); assert.ok(!('hrs' in w[1])); assert.equal(audits.length, 0); // nothing changed: an empty hrs would erase the week
+// finalizing and opening again
+for (const on of [true, false]) { let u; setFinal({ update: (...a) => u = a }, day, on); assert.equal(u[0], 'timesheets/' + day); assert.equal(u[1].final, on); assert.equal(u[1].by, 'u'); assert.equal(audits.pop()[1], on ? 'HOURS_FINAL' : 'HOURS_REOPEN') }
 console.log('pay: all checks passed');

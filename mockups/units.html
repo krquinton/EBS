@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBS units mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ebs/css/style.css">
+<style>
+.mock-note{margin:0;padding:8px 20px;background:#27263b;color:#fff;font-size:13px;display:flex;gap:8px 16px;justify-content:center;align-items:center;flex-wrap:wrap}
+.mock-note button{background:none;color:#fff;padding:5px 10px}
+#main p.lead{margin:-12px 0 18px;color:var(--m);max-width:68ch}
+.u td{vertical-align:top}.u input,.u select{padding:8px 9px;min-height:38px}
+.rule{display:flex;gap:6px;align-items:center;white-space:nowrap}.rule input{width:74px}.rule select{width:84px}
+.u .money{width:98px;text-align:right}.u .sub{display:block;color:var(--m);font-size:11.5px;margin-top:4px}
+.u tr.set td{background:#faf9ff}.u .new{font-weight:700;color:var(--t);white-space:nowrap}
+.u .cb{width:18px;height:18px;min-height:0;accent-color:var(--p)}
+.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.bulk .rule{flex-wrap:wrap}
+.foot{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding-top:16px}.foot span{margin-right:auto;color:var(--m)}.foot b{font-size:20px;color:var(--t)}
+.err{color:var(--r)!important}.qty{width:90px}.entry-u .item{min-width:220px;width:100%}
+@media(max-width:1300px){.u,.u tbody{display:block}.u thead,.u td:empty{display:none}.u tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 16px;border-bottom:1px solid var(--b);padding:14px 8px}.u tr.set{background:#faf9ff}.u td,.u td.r{display:block;border:0;padding:0;text-align:left;background:none!important}.u td:before{content:attr(data-l);display:block;color:var(--m);font-size:11.5px;margin-bottom:5px}.u td.wide{grid-column:span 2}.u .sub{white-space:normal}.u .money{text-align:left}}
+@media(max-width:800px){#app{margin:0;border-radius:0}nav{flex-direction:row}}
+</style></head><body>
+<div class="mock-note"><span>Mockup. Sample items and prices. Nothing is saved.</span><button onclick="location.reload()">Reset</button></div>
+<div id="app"><aside><h1>EBS</h1><nav aria-label="Main">
+<a href="#" data-p="setup">1. Set up units</a><a href="#" data-p="prod">2. Products</a><a href="#" data-p="sale">3. New sale</a><a href="#" data-p="rest">4. Restock</a>
+</nav></aside><section><div id="main"></div></section></div>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const peso=c=>'₱'+(c/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),pe=c=>(c/100).toFixed(2),toC=v=>Math.round(Number(v)*100);
+const r3=n=>Math.round(n*1000)/1000,num=n=>r3(n).toLocaleString('en-US',{maximumFractionDigits:3});
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3500)};
+const PACKS=['box','sack','roll','bundle','pail'],SOLD=['pc','kg','m','ft','L'],WHOLE=['pc'];
+// unit = how stock is counted. pack/size: 1 pack = size units. packPrice 0 = size x price.
+const P=[
+ {name:'Black screw 1"',stock:1,cost:185000,price:237500,s:{pack:'box',size:25,unit:'kg',on:true}},
+ {name:'Common nail 3"',stock:4,cost:150000,price:187500,s:{pack:'box',size:25,unit:'kg'}},
+ {name:'Portland cement (repack)',stock:10,cost:23000,price:26000,s:{pack:'sack',size:40,unit:'kg'}},
+ {name:'THHN wire 3.5mm',stock:3,cost:480000,price:600000,s:{pack:'roll',size:150,unit:'m'}},
+ {name:'Tox plug #6',stock:5,cost:10000,price:20000,s:{pack:'box',size:100,unit:'pc'}},
+ {name:'Hammer 16oz',stock:12,cost:22000,price:32000,s:{pack:'box',size:'',unit:'pc'}}
+].map(p=>({unit:'pc',packPrice:0,...p}));
+const sel=(l,v,a)=>`<select ${a}>${l.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+const stockSub=p=>{if(!p.pack||p.stock<p.size)return'';const n=Math.floor(r3(p.stock/p.size)),left=r3(p.stock-n*p.size);return`${n} ${p.pack}${left?` + ${num(left)} ${p.unit}`:''}`};
+const priceOf=(p,u)=>u===p.pack?p.packPrice||Math.round(p.price*p.size):p.price;
+let page='setup',L=[];
+
+/* ---- 1. set up ---- */
+const calc=p=>{const f=Number(p.s.size);return f>0?{stock:r3(p.stock*f),cost:p.s.cost??Math.round(p.cost/f),price:p.s.price??Math.round(p.price/f)}:null};
+function setup(){
+ const rows=P.map((p,i)=>[p,i]).filter(([p])=>!p.pack),n=rows.filter(([p])=>p.s.on).length;
+ return `<h2>Set up units</h2><p class="lead">For imported items whose “1 pc” is really a box, sack or roll. Tick the item, say what 1 contains, then check the new stock and prices.</p>
+ <div class="card"><div class="bulk"><b>Same for all ticked:</b><span class="rule">1 ${sel(PACKS,'box','id="b_p" aria-label="Pack"')} = <input id="b_s" type="number" min="0" step="any" value="25" aria-label="Contains"> ${sel(SOLD,'kg','id="b_u" aria-label="Sold by"')}</span><button onclick="bulk()">Apply</button></div>
+ <table class="u"><thead><tr><th><th>Item<th>1 pc is really<th>Stock becomes<th class="r">Cost each<th class="r">Selling price each<th class="r">Whole pack price</tr></thead><tbody>${rows.map(([p,i])=>{const c=calc(p),s=p.s,on=s.on;
+  return `<tr class="${on?'set':''}"><td data-l="Change"><input class="cb" type="checkbox" ${on?'checked':''} aria-label="Change ${esc(p.name)}" onchange="S(${i},'on',this.checked)">
+  <td class="wide" data-l="Item"><span><b>${esc(p.name)}</b><small class="sub">Now ${p.stock} pc, cost ${peso(p.cost)}, price ${peso(p.price)}</small></span>
+  ${on?`<td class="wide" data-l="1 pc is really"><span class="rule">1 ${sel(PACKS,s.pack,`aria-label="Pack" onchange="S(${i},'pack',this.value)"`)} = <input type="number" min="0" step="any" value="${s.size}" aria-label="Contains" onchange="S(${i},'size',this.value)"> ${sel(SOLD,s.unit,`aria-label="Sold by" onchange="S(${i},'unit',this.value)"`)}</span>${c?'':'<small class="sub err">Enter how many are inside.</small>'}
+  ${c?`<td data-l="Stock becomes"><span class="new">${num(c.stock)} ${s.unit}<small class="sub">${p.stock} ${s.pack} × ${s.size}</small></span>
+  <td class="r" data-l="Cost each"><span><input class="money" type="number" step=".01" value="${pe(c.cost)}" aria-label="Cost each" onchange="S(${i},'cost',toC(this.value))"><small class="sub">per ${s.unit}</small></span>
+  <td class="r" data-l="Selling price each"><span><input class="money" type="number" step=".01" value="${pe(c.price)}" aria-label="Selling price each" onchange="S(${i},'price',toC(this.value))"><small class="sub">per ${s.unit}</small></span>
+  <td class="r" data-l="Whole pack price"><span><input class="money" type="number" step=".01" value="${s.packPrice?pe(s.packPrice):''}" placeholder="${pe(c.price*s.size)}" aria-label="Whole pack price" onchange="S(${i},'packPrice',toC(this.value))"><small class="sub">per ${s.pack}, optional</small></span>`:'<td><td><td><td>'}`
+  :'<td class="wide" data-l="1 pc is really">Stays as pc<td><td><td><td>'}</tr>`}).join('')||'<tr><td colspan="7">All items are set up.</tr>'}</tbody></table>
+ <div class="foot"><span>Items not ticked stay as pc.</span><button class="p" ${n?'':'disabled'} onclick="saveSetup()">Save ${n} item${n===1?'':'s'}</button></div></div>`;
+}
+function S(i,k,v){const s=P[i].s;s[k]=v;if(k==='size'||k==='unit'){delete s.cost;delete s.price}draw()}
+function bulk(){const v={pack:$('#b_p').value,size:$('#b_s').value,unit:$('#b_u').value};P.filter(p=>!p.pack&&p.s.on).forEach(p=>{Object.assign(p.s,v);delete p.s.cost;delete p.s.price});draw()}
+function saveSetup(){const go=P.filter(p=>!p.pack&&p.s.on);if(go.some(p=>!calc(p)))return toast('Enter how many are inside each ticked item.');
+ go.forEach(p=>Object.assign(p,calc(p),{pack:p.s.pack,size:Number(p.s.size),unit:p.s.unit,packPrice:p.s.packPrice||0}));page='prod';draw();toast(`${go.length} item${go.length===1?'':'s'} converted. Total stock value stays the same.`)}
+
+/* ---- 2. products ---- */
+const prod=()=>`<h2>Products</h2><div class="card w"><table class="u"><thead><tr><th>Item<th>Units<th class="r">Stock<th class="r">Avg cost<th class="r">Price</tr></thead><tbody>${P.map(p=>`<tr><td class="wide" data-l="Item"><b>${esc(p.name)}</b><td data-l="Units">${p.pack?`1 ${p.pack} = ${num(p.size)} ${p.unit}`:p.unit}<td class="r" data-l="Stock"><span><b>${num(p.stock)} ${p.unit}</b><small class="sub">${stockSub(p)}</small></span><td class="r" data-l="Avg cost">${peso(p.cost)} / ${p.unit}<td class="r" data-l="Price"><span>${peso(p.price)} / ${p.unit}${p.pack?`<small class="sub">${peso(priceOf(p,p.pack))} / ${p.pack}</small>`:''}</span></tr>`).join('')}</tbody></table></div>`;
+
+/* ---- 3, 4. sale and restock ---- */
+const base=l=>{const p=P[l.i];return r3(Number(l.q)*(l.u===p.pack?p.size:1))};
+const bad=l=>{const p=P[l.i],n=base(l);return!(n>0)?'Enter a quantity.':WHOLE.includes(p.unit)&&!Number.isInteger(n)?`Whole ${p.unit} only.`:page==='sale'&&n>p.stock?`Only ${num(p.stock)} ${p.unit} in stock.`:''};
+const newLine=(i,u)=>{const p=P[i];u=u||(page==='rest'&&p.pack)||p.unit;return{i,u,q:1,c:page==='sale'?priceOf(p,u):Math.round(p.cost*(u===p.pack?p.size:1))}};
+function entry(){
+ const sale=page==='sale',tot=L.reduce((n,l)=>n+Math.round(l.q*l.c),0);
+ return `<h2>${sale?'New sale':'Restock'}</h2><p class="lead">${sale?'Choose the unit the customer buys. The price follows it, and the stock goes down in the right amount.':'Enter it the way the supplier delivers it. EBS works out the stock and the cost each.'}</p>
+ ${P.some(p=>p.pack)?'':'<p class="lead"><b>No item has a pack yet.</b> Save one in “1. Set up units” first to see the unit choices here.</p>'}
+ <div class="card"><table class="u entry-u"><thead><tr><th>Item<th>Quantity<th>Unit<th class="r">${sale?'Price':'Supplier price'}<th class="r">Total<th>${sale?'Stock after':'Adds to stock'}<th></tr></thead><tbody>${L.map((l,k)=>{const p=P[l.i],e=bad(l),n=base(l),us=p.pack?[p.unit,p.pack]:[p.unit];
+  return `<tr><td class="wide" data-l="Item"><select class="item" aria-label="Item" onchange="L[${k}]=newLine(+this.value);draw()">${P.map((x,i)=>`<option value="${i}" ${i===l.i?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <td data-l="Quantity"><input class="qty" type="number" min="0" step="any" value="${l.q}" aria-label="Quantity" onchange="L[${k}].q=this.value;draw()">
+  <td data-l="Unit">${sel(us,l.u,`aria-label="Unit" onchange="L[${k}]={...newLine(${l.i},this.value),q:L[${k}].q};draw()"`)}
+  <td class="r" data-l="Price"><span><input class="money" type="number" min="0" step=".01" value="${pe(l.c)}" aria-label="Price" onchange="L[${k}].c=toC(this.value);draw()"><small class="sub">per ${l.u}</small></span>
+  <td class="r" data-l="Total"><b>${peso(Math.round(l.q*l.c))}</b>
+  <td data-l="${sale?'Stock after':'Adds to stock'}"><span>${e?`<span class="err">${e}</span>`:sale?`${num(p.stock-n)} ${p.unit}<small class="sub">takes ${num(n)} ${p.unit}</small>`:`+${num(n)} ${p.unit}<small class="sub">${peso(Math.round(l.q*l.c/n))} per ${p.unit}</small>`}</span>
+  <td><button onclick="L.splice(${k},1);draw()">Remove</button></tr>`}).join('')}</tbody></table>
+ <div class="foot"><button onclick="L.push(newLine(0));draw()">Add item</button><span></span>Total <b>${peso(tot)}</b><button class="p" ${L.length?'':'disabled'} onclick="post()">${sale?'Record sale':'Record restock'}</button></div></div>`;
+}
+function post(){
+ if(L.some(bad))return toast('Check the lines in red.');
+ if(new Set(L.map(l=>l.i)).size<L.length)return toast('Same item twice. Combine it into one line.');
+ const sale=page==='sale',txt=L.map(l=>`${num(l.q)} ${l.u} ${P[l.i].name}`).join(', ');
+ L.forEach(l=>{const p=P[l.i],n=base(l);if(!sale)p.cost=Math.round((p.stock*p.cost+l.q*l.c)/(p.stock+n));p.stock=r3(p.stock+(sale?-n:n))});
+ page='prod';draw();toast(`${sale?'Sold':'Added'}: ${txt}`);
+}
+function draw(){$('#main').innerHTML=page==='setup'?setup():page==='prod'?prod():entry();document.querySelectorAll('nav a').forEach(a=>{const on=a.dataset.p===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')})}
+document.querySelectorAll('nav a').forEach(a=>a.onclick=e=>{e.preventDefault();page=a.dataset.p;L=[];if(page==='sale'||page==='rest'){L=[newLine(0)];if(page==='sale'&&P[0].pack)L[0].q=2.5}draw()});
+draw();
+</script></body></html>

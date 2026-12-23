@@ -14,7 +14,7 @@ The owner needs employee records and a weekly payroll in EBS, and a simple phone
 - The cash advance to deduct is chosen at each payroll. What is left carries over.
 - Holiday pay and bonuses are typed as additional pay, with a reason. It opens in its own window.
 - Past weeks can be opened, in Payroll and in the hours app.
-- Superadmin and Admin can open Employees and Payroll. The hours person never sees pay rates.
+- Superadmin and Admin can open Employees and Payroll. The hours person never sees pay rates. Accounts with the payroll permission see an estimated payout in the hours app, see `2026-12-23-hours-payout-design.md`.
 - An employee can save their pay instead of taking it weekly (Ipon). Unchecking "Pay in cash" in payroll does this, and the choice is remembered for the next payroll.
 - Contributions and the chosen cash advance are still deducted in a saved week. Only the take-home pay is saved.
 - Saved pay can be released in any amount, on any day, by an Admin.
