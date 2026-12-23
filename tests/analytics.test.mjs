@@ -65,6 +65,9 @@ await assert.rejects(anlSync(A, later)); assert.equal(JSON.stringify(A), before)
 db.returns.rx = { ...db.returns.r, sale: 'x', amount: 100, cogs: 60, at: at('2026-12-22T15:31:00') }; db.payments.px = { ...db.payments.p, sale: 'x', at: at('2026-12-22T15:31:00') }; await anlSync(A, later); assert.ok(A.returns.rx && A.payments.px);
 const still = anlTotals(A, '2026-12-22', '2026-12-22').sold; db.sales.x.deleted = db.returns.rx.cancelled = db.payments.px.cancelled = true; db.auditLogs.dx = { ...db.auditLogs.v, action: 'SALE_DELETE', eid: 'x', at: at('2026-12-22T16:00:00') };
 db.returns.rx.at = db.payments.px.at = at('2026-12-22T09:00:00'); await anlSync(A, later); assert.ok(!A.returns.rx && !A.payments.px); assert.equal(anlTotals(A, '2026-12-22', '2026-12-22').sold, still); // the sale and its return were both 100
+// a check that bounced: its payment gets a new time, so it leaves the saved copy and its sale is read again
+Object.assign(db.sales.fresh, { paid: 300, open: false }); db.payments.bc = { ...db.payments.p, sale: 'fresh', amount: 300, at: at('2026-12-22T16:10:00') }; await anlSync(A, later); assert.ok(A.payments.bc); assert.equal(A.sales.fresh.open, false);
+Object.assign(db.sales.fresh, { paid: 0, open: true }); Object.assign(db.payments.bc, { cancelled: true, at: at('2026-12-22T16:20:00') }); await anlSync(A, later); assert.ok(!A.payments.bc); assert.equal(A.sales.fresh.open, true);
 // markup
 const M = { sales: {
   a: sale('2026-12-20', 'Cash', [line('nail', 1, 150, 100), line('cement', 10, 104, 100)]), b: sale('2026-12-21', 'Charge', [line('nail', 3, 110, 100), line('pipe', 1, 105, 100)]),

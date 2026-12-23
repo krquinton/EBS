@@ -7,13 +7,13 @@ const T = { toMillis: () => Date.parse('2026-12-23T02:00:00Z'), toDate: () => ne
 const line = (pid, qty, price) => ({ pid, name: pid, qty, price, cost: 50 });
 const base = { id: 's', date: '2026-12-23', mode: 'Cash', customer: 'Zkon', account: '', dr: '1', total: 500, paid: 0, lines: [line('a', 2, 100), line('b', 3, 100)], at: T, byName: 'Ana' };
 
-function app({ sale = {}, field = {}, days = [], db = {}, online = true, server } = {}) {
+function app({ sale = {}, field = {}, days = [], db = {}, online = true, server, checks = {}, later = checks } = {}) {
   const S = { ...base, ...sale }, P = { a: { name: 'a', stock: 10, price: 100, cost: 60 }, b: { name: 'b', stock: 1, price: 100, cost: 50 }, c: { name: 'c', stock: 5, price: 70, cost: 40 } };
   const writes = [], alerts = [], box = {}, el = k => box[k] ??= { value: field[k] ?? '', innerHTML: '', style: {}, classList: { add() {}, remove() {} }, focus() {}, querySelector: () => ({ focus() {} }) };
   const put = { set: (r, d) => writes.push([r, d]), update: (r, d) => writes.push([r, d]), get: async () => ({ data: () => server ?? S }) }, docs = l => ({ docs: l.map(d => ({ id: d.id ?? d.date, data: () => d })) });
   const query = c => { const q = { where: () => q, orderBy: () => q, limit: () => q, get: async () => docs(c === 'cashDays' ? days.map(date => ({ date })) : db[c] || []) }; return q };
   const env = { P, D: [S], R: [], cur: 'daily', $: s => el(s.slice(1)), document: { body: { style: {} }, addEventListener() {}, querySelectorAll: () => [] }, addEventListener() {}, navigator: { onLine: online }, me: null,
-    C: query, fs: { doc: p => p, batch: () => put, runTransaction: f => f(put) }, nid: c => c, inc: n => ({ inc: n }), TS: 'TS', stamp: () => ({ by: 'u' }), today: () => '2026-12-23', stk: i => P[i].stock, basePrice: p => p.cost, owedAt: () => null, specialTag: () => '', MODES: ['Cash', 'Charge', 'Check', 'Lost'],
+    C: query, fs: { doc: p => p.startsWith('bankEntries/') ? { get: async () => ({ data: () => checks[p.slice(12)] }), id: p } : p, batch: () => put, runTransaction: f => f({ ...put, get: async r => r.id ? { exists: !!later[r.id.slice(12)], ref: r.id, data: () => later[r.id.slice(12)] } : put.get(r) }) }, nid: c => c, inc: n => ({ inc: n }), TS: 'TS', stamp: () => ({ by: 'u' }), today: () => '2026-12-23', stk: i => P[i].stock, basePrice: p => p.cost, owedAt: () => null, specialTag: () => '', MODES: ['Cash', 'Charge', 'Check', 'Lost'],
     toC: v => Math.round(parseFloat(v) * 100), pe: c => (c / 100).toFixed(2), peso: c => 'P' + c / 100, esc: String, can: () => true, shortDay: d => d, niceDate: d => d, soft() {}, toast() {}, send: async () => true,
     aud: (_, action, e, id, before, after, why) => writes.push([action, { before, after, why }]), uiAlert: m => { alerts.push(m) }, uiConfirm: async () => true };
   env.me = { uid: 'u', name: 'U' };
@@ -58,6 +58,13 @@ assert.deepEqual([x.get('payments/p'), x.get('returns/r'), x.get('returns/other'
 refused(await remove({ sale: owed, db: { ...db, payments: [{ ...db.payments[0], date: '2026-12-20' }] }, days: ['2026-12-22'] }), /already counted/);
 refused(await remove({ days: ['2026-12-23'] }), /Reopen/); refused(await remove({ online: false }), /internet/); refused(await remove({ why: ' ' }), /reason/i); refused(await remove({ sale: { borrow: 'b' } }), /Borrow page/);
 refused(await remove({ server: { ...base, paid: 100 } }), /another device/); refused(await remove({ server: { ...base, deleted: true } }), /another device/);
+
+// a sale paid by check
+const byCheck = (e, more) => remove({ sale: { mode: 'Charge', paid: 300 }, db: { payments: [{ id: 'p', sale: 's', method: 'Check', check: 'k', amount: 300, date: '2026-12-23' }] }, checks: { k: { no: '55', open: true, void: false, pays: [{ id: 'p', doc: 's', amount: 300 }], ...e } }, ...more });
+x = await byCheck(); assert.deepEqual([x.get('bankEntries/k'), x.get('payments/p')], [[{ open: false, void: true, why: 'double entry' }], [{ cancelled: true }]]); assert.equal(x.get('sales/s')[0].deleted, true);
+refused(await byCheck({ open: false }), /55.*already cleared/); refused(await byCheck({ pays: [{ doc: 's' }, { doc: 'z' }] }), /also paid other sales/);
+refused(await byCheck({}, { later: { k: { open: false, void: false } } }), /another device/); // cleared while the window was open
+x = await byCheck({}, { checks: {} }); assert.deepEqual(x.get('payments/p'), [{ cancelled: true }]); // the checking accounts were wiped
 
 const at = n => ({ at: n && { toMillis: () => n } }); assert.deepEqual([at(1), at(3), at(null), at(2)].sort(app().api.lastFirst).map(s => s.at?.toMillis() ?? 'new'), ['new', 3, 2, 1]);
 // all desktop scripts share one scope, so a name declared twice stops the whole page
