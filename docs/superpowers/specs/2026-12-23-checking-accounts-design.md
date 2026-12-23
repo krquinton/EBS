@@ -1,6 +1,6 @@
 # Checking accounts and checks: design
 
-Status: approved by the owner on 2026-12-23. Not built yet. Mockup: `mockups/checking-accounts.html`.
+Status: approved by the owner on 2026-12-23. Built on branch `checking-accounts`, not published. Mockup: `mockups/checking-accounts.html`.
 
 ## Why
 The company pays mostly from two checking accounts, RCBC and Metrobank. The owner wants to track check numbers and the checks issued, with an optional running balance and the occasional interest and tax.
