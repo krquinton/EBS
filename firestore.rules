@@ -120,6 +120,7 @@ service cloud.firestore {
         && (sameCash() || (!settled(resource.data) && !settled(request.resource.data)));
       // Payments, returns and borrowed items
       allow update: if can('sales') && changed().hasOnly(['paid','open','ret','borrowOpen','rtn','adj']);
+      allow get: if can('bank');
       allow update: if can('bank') && changed().hasOnly(['paid','open']); // a check that bounced
     }
     // Checks, deposits and other entries of the checking accounts. A check's id is its account and number, so a number is used once.
@@ -129,7 +130,8 @@ service cloud.firestore {
       allow read: if can('bank') || (can('saleAdmin') && (resource == null || resource.data.kind == 'customer'));
       allow create: if can('bank') && mine() && e().bank in ['rcbc','mbtc'] && e().amt is number
         && ((e().kind == 'check' && int(e().no) > 0 && id == e().bank + '_' + string(int(e().no))) || e().kind in ['deposit','withdraw','interest','charge']);
-      allow create: if can('sales') && mine() && e().kind == 'customer' && e().bank in ['','rcbc','mbtc'] && e().open == true && e().void == false && e().amt is number && e().amt > 0;
+      allow create: if can('sales') && mine() && e().kind == 'customer' && e().bank in ['','rcbc','mbtc'] && e().open == true && e().void == false && e().amt is number && e().amt > 0
+        && id.matches('[A-Za-z0-9]+') && e().date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && e().got == e().date;
       allow update: if can('bank') && changed().hasOnly(['open','void','date','bank','why']);
       allow update: if can('saleAdmin') && resource.data.kind == 'customer' && resource.data.open == true && e().open == false && e().void == true && changed().hasOnly(['open','void','why']);
       allow delete: if can('bank') && resource.data.kind != 'customer';
@@ -177,6 +179,7 @@ service cloud.firestore {
       allow update: if can('saleAdmin') && changed().hasOnly(['cancelled']) && request.resource.data.cancelled == true && getAfter(/databases/$(db)/documents/sales/$(resource.data.sale)).data.deleted == true
         && !(resource.data.get('method', '') == 'Cash' && exists(/databases/$(db)/documents/cashDays/$(resource.data.date))); }
     match /payments/{id} {
+      allow get: if can('bank'); // to cancel a check that bounced
       allow update: if can('bank') && changed().hasOnly(['cancelled','at']) && request.resource.data.cancelled == true && request.resource.data.at == request.time && checkGone();
     }
     match /returns/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number;

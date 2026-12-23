@@ -145,7 +145,7 @@ function openSupPay(list,s,trail){
 function supPayKind(m){
   const {list,s}=SPAY,check=m.value==='Check';if(!check||!can('bank')){$('#sp_cd').hidden=!check;return}
   if(!navigator.onLine){m.value='Cash';return uiAlert('Paying by check needs an internet connection.')}
-  checkForm({supplier:s,list,done:()=>{if(cur!=='suppliers')return;SUP?supplierDetails(SUP.id):loadOwed()}});
+  checkForm({supplier:s,list,picked:$('#sp_r').value,amount:toC($('#sp_amt').value),done:()=>{if(cur!=='suppliers')return;SUP?supplierDetails(SUP.id):loadOwed()}});
 }
 function supPayBalance(){const r=SPAY.list.find(x=>x.id===$('#sp_r').value);$('#sp_amt').value=$('#sp_amt').max=pe(saleBalance(r));supPayTax()}
 function supPayTax(){$('#sp_wht').value=pe(taxOf(toC($('#sp_amt').value),SPAY.s));supPayNet()}
