@@ -14,7 +14,7 @@ function openSuppliers(){SUP=null;OWE={open:[],cert:[]};loadOwed();return C('sup
 async function loadOwed(){
   try{
     const [r,p]=await Promise.all([C('restocks').where('open','==',true).get(),can('supplierPay')?C('supplierPayments').where('cert','==','').get():{docs:[]}]);
-    OWE={open:supDocs(r),cert:supDocs(p)};if(cur==='suppliers')soft();
+    OWE={open:supDocs(r),cert:supDocs(p).filter(p=>!p.cancelled)};if(cur==='suppliers')soft();
   }catch(e){toast('Unable to load supplier balances: '+e.message,6000)}
 }
 function suppliers(){
@@ -38,7 +38,7 @@ async function supplierDetails(id){
 function supTo(rid=null){SUP.rid=rid;drawSup();scrollTo(0,0)}
 function supBack(){ // carry what changed here back to the list, so it needs no new reads
   if(SUP&&!SUP.loading&&!SUP.error){
-    const other=x=>x.supplierId!==SUP.id;OWE.open=[...OWE.open.filter(other),...SUP.rows.filter(isUnpaid)];OWE.cert=[...OWE.cert.filter(other),...SUP.pays.filter(p=>p.cert==='')];
+    const other=x=>x.supplierId!==SUP.id;OWE.open=[...OWE.open.filter(other),...SUP.rows.filter(isUnpaid)];OWE.cert=[...OWE.cert.filter(other),...SUP.pays.filter(p=>p.cert===''&&!p.cancelled)];
   }
   SUP=null;lastPageHtml='';render();
 }
@@ -53,14 +53,14 @@ const payActions=r=>!can('supplierPay')||r.reversed?'':r.open===undefined?`<butt
 function supplierView(s){
   const {rows,pays,loading}=SUP,open=rows.filter(isUnpaid),none=(n,text)=>`<tr><td colspan="${n}" class="empty">${loading?'Loading…':text}</td></tr>`,refOf=p=>rows.find(r=>r.id===p.restock)?.ref||'—';
   const info=[s.tin&&'TIN '+s.tin,s.person,s.contact,s.address,s.terms&&`${s.terms} days to pay`].filter(Boolean).join(', ')||'No TIN, contact, or address yet';
-  const quarters={};pays.filter(p=>p.wht>0).forEach(p=>(quarters[quarterOf(p.date)]??=[]).push(p));
+  const quarters={};pays.filter(p=>p.wht>0&&!p.cancelled).forEach(p=>(quarters[quarterOf(p.date)]??=[]).push(p));
   return trailHead(s.name,info,(can('supplierPay')&&open.length?`<button class="p" onclick="payDelivery()">Record payment</button>`:'')+(can('restock')?`<button onclick="editSupplier('${s.id}')">Edit supplier</button>`:''))+`
   ${s.bank&&can('supplierPay')?`<p class="muted">Pay to: ${esc(s.bank)}</p>`:''}${s.notes?`<p class="muted">Notes: ${esc(s.notes)}</p>`:''}
   <p class="owed">We owe <b class="${open.length?'due':''}">${loading?'…':peso(sumOf(open,saleBalance))}</b></p>
   <div class="section-head"><h3>Deliveries</h3></div>
   <div class="card w"><table><thead><tr><th>Date<th>Invoice<th class="r">Items<th class="r">Total<th class="r">Balance<th>Due<th>Status<th>Actions</tr></thead><tbody>${rows.map(r=>`<tr><td>${niceDate(r.date)}<td>${esc(r.ref||'—')}<td class="r">${(r.lines||[]).length}<td class="r">${peso(r.total||0)}<td class="r">${r.open===undefined?'—':peso(isUnpaid(r)?saleBalance(r):0)}<td>${niceDate(r.due)}<td>${payStatus(r)}<td><button onclick="supTo('${r.id}')">View items</button> ${payActions(r)}</tr>`).join('')||none(8,'No deliveries yet.')}</tbody></table></div>
   ${can('supplierPay')?`<div class="section-head"><h3>Payments</h3></div>
-  <div class="card w"><table><thead><tr><th>Date<th>Invoice<th>Method<th>Reference<th class="r">Paid to supplier<th class="r">Tax withheld<th>Recorded by</tr></thead><tbody>${pays.map(p=>`<tr><td>${niceDate(p.date)}<td>${esc(refOf(p))}<td>${esc(p.method)}${p.checkDate?`<small class="sub">Check date ${niceDate(p.checkDate)}</small>`:''}<td>${esc(p.ref||'—')}<td class="r">${peso(p.amount)}<td class="r">${peso(p.wht||0)}<td>${esc(p.byName||'—')}</tr>`).join('')||none(7,'No payments yet.')}</tbody></table></div>
+  <div class="card w"><table><thead><tr><th>Date<th>Invoice<th>Method<th>Reference<th class="r">Paid to supplier<th class="r">Tax withheld<th>Recorded by</tr></thead><tbody>${pays.map(p=>`<tr><td>${niceDate(p.date)}<td>${esc(refOf(p))}<td>${esc(p.method)}${p.checkDate?`<small class="sub">Check date ${niceDate(p.checkDate)}</small>`:''}<td>${esc(p.ref||'—')}${p.cancelled?' <span class="tag no">Cancelled</span>':''}<td class="r">${peso(p.amount)}<td class="r">${peso(p.wht||0)}<td>${esc(p.byName||'—')}</tr>`).join('')||none(7,'No payments yet.')}</tbody></table></div>
   <div class="section-head"><h3>BIR Form 2307 (we give this to the supplier)</h3></div>
   <div class="card w"><table><thead><tr><th>Quarter<th class="r">Amount without VAT<th class="r">Tax withheld<th>Give on or before<th>Status<th>Actions</tr></thead><tbody>${Object.keys(quarters).sort().reverse().map(q=>{const list=quarters[q],left=list.filter(p=>!p.cert);return`<tr><td>${q.replace('-',' ')}<td class="r">${peso(sumOf(list,p=>p.base||0))}<td class="r">${peso(sumOf(list,p=>p.wht))}<td>${niceDate(certDue(q))}<td>${left.length?`<span class="tag ${certDue(q)<today()?'no':'lo'}">${certDue(q)<today()?'Late':'Not given yet'}</span>`:`<span class="tag ok">Given ${niceDate(list.map(p=>p.cert).sort().pop())}</span>`}<td>${left.length?`<button onclick="giveCert('${q}')">Mark as given</button>`:''}</tr>`}).join('')||none(6,'No tax withheld yet.')}</tbody></table></div>`:''}`;
 }
@@ -138,8 +138,14 @@ async function pickSupplier(){
 function payDelivery(rid){const s=D.find(x=>x.id===SUP.id),list=SUP.rows.filter(r=>isUnpaid(r)&&(!rid||r.id===rid));if(s&&list.length)openSupPay([...list].reverse(),s,SUP)} // oldest first
 function openSupPay(list,s,trail){
   SPAY={list,s,trail};
-  openAdd('Pay '+esc(s.name),`<label class="wide">Delivery<select id="sp_r" onchange="supPayBalance()">${list.map(r=>`<option value="${esc(r.id)}">${esc(`${r.ref?'Invoice '+r.ref:'No invoice'}, ${niceDate(r.date)}, balance ${peso(saleBalance(r))}`)}</option>`).join('')}</select></label><label>Amount to settle ₱<input id="sp_amt" type="number" min="0.01" step="0.01" inputmode="decimal" oninput="supPayTax()" required></label><label>Tax withheld ₱ (2307)<input id="sp_wht" type="number" min="0" step="0.01" inputmode="decimal" oninput="supPayNet()" required></label><label>Payment date<input id="sp_date" type="date" value="${today()}" required></label><label>Method<select id="sp_method" onchange="$('#sp_cd').hidden=this.value!=='Check'">${['Cash','Check','Bank','GCash'].map(m=>`<option>${m}</option>`).join('')}</select></label><label>Reference or check number (optional)<input id="sp_ref"></label><label id="sp_cd" hidden>Check date<input id="sp_check" type="date"></label>`,'saveSupPay','<span id="sp_net" aria-live="polite"></span>','Record payment');
+  openAdd('Pay '+esc(s.name),`<label class="wide">Delivery<select id="sp_r" onchange="supPayBalance()">${list.map(r=>`<option value="${esc(r.id)}">${esc(`${r.ref?'Invoice '+r.ref:'No invoice'}, ${niceDate(r.date)}, balance ${peso(saleBalance(r))}`)}</option>`).join('')}</select></label><label>Amount to settle ₱<input id="sp_amt" type="number" min="0.01" step="0.01" inputmode="decimal" oninput="supPayTax()" required></label><label>Tax withheld ₱ (2307)<input id="sp_wht" type="number" min="0" step="0.01" inputmode="decimal" oninput="supPayNet()" required></label><label>Payment date<input id="sp_date" type="date" value="${today()}" required></label><label>Method<select id="sp_method" onchange="supPayKind(this)">${['Cash','Check','Bank','GCash'].map(m=>`<option>${m}</option>`).join('')}</select></label><label>Reference or check number (optional)<input id="sp_ref"></label><label id="sp_cd" hidden>Check date<input id="sp_check" type="date"></label>`,'saveSupPay','<span id="sp_net" aria-live="polite"></span>','Record payment');
   supPayBalance();
+}
+// A check goes to the checking accounts. Without that permission it is recorded here only, as before.
+function supPayKind(m){
+  const {list,s}=SPAY,check=m.value==='Check';if(!check||!can('bank')){$('#sp_cd').hidden=!check;return}
+  if(!navigator.onLine){m.value='Cash';return uiAlert('Paying by check needs an internet connection.')}
+  checkForm({supplier:s,list,done:()=>{if(cur!=='suppliers')return;SUP?supplierDetails(SUP.id):loadOwed()}});
 }
 function supPayBalance(){const r=SPAY.list.find(x=>x.id===$('#sp_r').value);$('#sp_amt').value=$('#sp_amt').max=pe(saleBalance(r));supPayTax()}
 function supPayTax(){$('#sp_wht').value=pe(taxOf(toC($('#sp_amt').value),SPAY.s));supPayNet()}
@@ -160,7 +166,7 @@ async function markUnpaid(id){
   if(await send(bt,'Marked as unpaid.')){Object.assign(r,{open:true,paid:0});soft()}
 }
 async function giveCert(q){
-  const list=SUP.pays.filter(p=>p.wht>0&&!p.cert&&quarterOf(p.date)===q),date=today();if(!list.length||!await uiConfirm(`Mark the ${q.replace('-',' ')} Form 2307 (${peso(sumOf(list,p=>p.wht))}) as given to the supplier?`))return;
+  const list=SUP.pays.filter(p=>p.wht>0&&!p.cert&&!p.cancelled&&quarterOf(p.date)===q),date=today();if(!list.length||!await uiConfirm(`Mark the ${q.replace('-',' ')} Form 2307 (${peso(sumOf(list,p=>p.wht))}) as given to the supplier?`))return;
   const bt=fs.batch();list.forEach(p=>bt.update(fs.doc('supplierPayments/'+p.id),{cert:date}));aud(bt,'SUPPLIER_2307','suppliers',SUP.id,null,{quarter:q,total:sumOf(list,p=>p.wht)},'');
   if(await send(bt,'2307 marked as given.')){list.forEach(p=>p.cert=date);soft()}
 }
