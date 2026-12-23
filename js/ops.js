@@ -1,8 +1,8 @@
 /* ---------- sales returns ---------- */
 function openRet(id){
   const s=D.find(x=>x.id===id);K='t';
-  $('#md').innerHTML=`<div class="mbox">${mh('s','SALES RETURN')}<p>DR ${esc(s.dr)} · ${esc(s.customer)}</p><div class="w"><table class="mt s"><thead><tr><th>Item<th>Sold<th>Already returned<th>Return qty<th>Resalable</tr></thead><tbody>${s.lines.map((l,i)=>`<tr><td style="padding:6px">${esc(l.name)}<td class="r">${l.qty}<td class="r">${(s.rtn||{})[l.pid]||0}<td><input type="number" min="0" step="1" value="0" id="rq${i}"><td style="text-align:center"><input type="checkbox" id="rz${i}" checked style="width:auto"></tr>`).join('')}</tbody></table></div>
-  <input id="rt_reason" placeholder="Reason (required)" style="width:100%;margin:10px 0"><p style="color:var(--m);font-size:12px">Items that are not resalable will not be added back to stock.</p><button style="background:#8e7cc3;color:#fff" onclick="postRet('${id}')">Add Record</button></div>`;
+  $('#md').innerHTML=`<div class="mbox">${mh('Sales return')}<p>DR ${esc(s.dr)} · ${esc(s.customer)}</p><div class="w"><table class="mt s"><thead><tr><th>Item<th>Sold<th>Already returned<th>Return qty<th>Resalable</tr></thead><tbody>${s.lines.map((l,i)=>`<tr><td style="padding:6px">${esc(l.name)}<td class="r">${l.qty}<td class="r">${(s.rtn||{})[l.pid]||0}<td><input type="number" min="0" step="1" value="0" id="rq${i}"><td style="text-align:center"><input type="checkbox" id="rz${i}" checked style="width:auto"></tr>`).join('')}</tbody></table></div>
+  <input id="rt_reason" placeholder="Reason (required)" style="width:100%;margin:10px 0"><p style="color:var(--m);font-size:12px">Items that are not resalable will not be added back to stock.</p><button class="p" onclick="postRet('${id}')">Record return</button></div>`;
   $('#md').classList.add('on');
 }
 async function postRet(id){

@@ -47,7 +47,7 @@
 <a href="#" data-p="settings" onclick="go('settings');return false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></a>
 </div>
 </nav></aside>
-<section><header><span class="hl"><button id="navBtn" type="button" aria-label="Sidebar" aria-controls="nav" title="Collapse or expand sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg></button><span id="net"></span></span><span class="hr"><button id="bell" type="button" aria-controls="panel" hidden onclick="setBell(!BELL)"></button><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span><div id="panel" hidden></div></header>
+<section><header><span class="hl"><button id="navBtn" type="button" aria-label="Sidebar" aria-controls="nav" title="Collapse or expand sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg></button><span id="net"></span></span><span id="quick"><button class="p" type="button" onclick="openM('s')" title="Record a sale" hidden>+ Sale</button><button type="button" onclick="openM('r')" title="Record a restock" hidden>+ Restock</button></span><span class="hr"><button id="bell" type="button" aria-controls="panel" hidden onclick="setBell(!BELL)"></button><span id="who"></span> <button onclick="auth.signOut().then(()=>location.reload())">Sign out</button></span><div id="panel" hidden></div></header>
 <div id="main"></div></section></div>
 <div id="md"></div>
 <div id="uiDialog" aria-live="polite"></div>

@@ -1,9 +1,9 @@
 /* ---------- restock modal ---------- */
 function restForm(){
-  return `<div class="mbox entry">${mh('r','RESTOCK')}<div class="sec">RECEIVED FROM:</div><div class="f4">
+  return `<div class="mbox entry">${mh('New restock')}<h3 class="sec">Received from</h3><div class="f4">
   <label>Date<input id="r_date" type="date" value="${today()}" onchange="setDue()"></label><label>Supplier<select id="r_sup" onchange="pickSupplier()"><option value="">Loading…</option></select></label><label>Supplier ref / invoice<input id="r_ref"></label><label>Notes<input id="r_notes"></label><label>Payment due (optional)<input id="r_due" type="date"></label>${can('supplierPay')?'<label class="check"><input id="r_paid" type="checkbox">Paid now (record the payment next)</label>':''}</div>
-  <div class="w"><table class="mt r"><thead><tr><th>Quantity<th>Description<th>Base Price${can('price')?'<th>New Selling Price':''}<th>Total Price</tr></thead><tbody id="rows"></tbody></table></div>
-  <div class="entry-foot"><button onclick="addR()">+ Rows</button><label>Subtotal <b id="sub">₱0.00</b></label><label>Other charges<input id="r_other" type="number" min="0" step="0.01" value="0" oninput="tot()"></label><label>Delivery<input id="r_del" type="number" min="0" step="0.01" value="0" oninput="tot()"></label><span><b>TOTAL</b> &nbsp; <b id="tot">₱0.00</b></span><button style="background:#18855f;color:#fff" onclick="clearM()">Clear</button><button style="background:#18855f;color:#fff" id="pb" onclick="postRest()">Add Record</button></div></div>`;
+  <div class="w"><table class="mt r"><thead><tr><th>Quantity<th>Item<th class="r">Base price${can('price')?'<th class="r">New selling price':''}<th class="r">Total</tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="entry-foot"><button onclick="addR()">Add rows</button><label>Subtotal <b id="sub">₱0.00</b></label><label>Other charges<input id="r_other" type="number" min="0" step="0.01" value="0" oninput="tot()"></label><label>Delivery<input id="r_del" type="number" min="0" step="0.01" value="0" oninput="tot()"></label><span>Total <b id="tot">₱0.00</b></span><button onclick="clearM()">Clear</button><button class="p" id="pb" onclick="postRest()">Record restock</button></div></div>`;
 }
 async function postRest(){
   const g=i=>$('#'+i).value.trim(),date=g('r_date')||today();

@@ -2,7 +2,7 @@
 let K=null;
 const blank=n=>[...Array(n)].map(()=>({pid:'',qty:'',price:'',np:''})),mq=r=>parseInt(r.qty)||0;
 const opts=v=>'<option value="">Select item</option>'+ids().filter(i=>P[i].active!==false).map(i=>`<option value="${i}" ${i===v?'selected':''}>${esc(P[i].name)}</option>`).join('');
-const mh=(k,t)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><button onclick="closeM()">◀ Close</button><div class="mh ${k}">${t}</div></div>`;
+const mh=t=>`<div class="mh"><h2>${t}</h2><button type="button" onclick="closeM()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
 function openM(k){K=k;EDIT=null;selectedCustomer=null;customerCache=[];accountCache=[];supplierCache=[];R=blank(10);$('#md').innerHTML=k==='s'?saleForm():restForm();$('#md').classList.add('on');document.body.style.overflow='hidden';drawRows();if(k!=='s')loadSupplierOptions()}
 function closeM(){K=null;EDIT=null;$('#md').classList.remove('on');$('#md').innerHTML='';document.body.style.overflow='';if(me)soft()} // soft() waits while a modal is open, so catch up here
 function openAdd(title,fields,save,hint='',label=title){
@@ -14,7 +14,7 @@ const clearM=async()=>{if(await uiConfirm('Clear the form?'))openM(K)};
 function drawRows(){
   const s=K==='s',b=K==='in'||K==='out'; // in, out = the Borrow forms; only in has a price, the lender's
   $('#rows').innerHTML=R.map((r,i)=>`<tr><td style="width:80px"><input type="number" min="1" step="1" value="${r.qty}" oninput="setR(${i},'qty',this.value)">
-  <td><div class="item-search"><input type="text" autocomplete="off" placeholder="Type item name…" value="${esc(r.pid?(P[r.pid]?.name||''):(r.search||''))}" oninput="searchItem(${i},this.value)" aria-label="Search item"><div class="item-suggestions" id="suggest${i}" hidden></div></div>${s?`<div class="lent" id="ln${i}"></div>`:''}
+  <td><div class="item-search"><input type="text" autocomplete="off" placeholder="Type item name" value="${esc(r.pid?(P[r.pid]?.name||''):(r.search||''))}" oninput="searchItem(${i},this.value)" aria-label="Search item"><div class="item-suggestions" id="suggest${i}" hidden></div></div>${s?`<div class="lent" id="ln${i}"></div>`:''}
   ${b?`${K==='in'?`<td><input type="number" min="0.01" step="0.01" value="${r.lp||''}" placeholder="If known" aria-label="Lender's price each" oninput="setR(${i},'lp',this.value)">`:''}<td class="r" style="width:110px" id="rs${i}"></tr>`:`${s?`<td class="r" style="width:110px">${r.pid?peso(basePrice(P[r.pid])):''}<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">`
      :`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">${can('price')?`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.np||''}" placeholder="${r.pid?'Now '+pe(P[r.pid].price||0):''}" aria-label="New selling price" oninput="setR(${i},'np',this.value)">`:''}`}
   <td class="r" style="width:110px" id="lt${i}">${s?'<td class="r" style="width:110px" id="rs'+i+'">':''}${EDIT?`<td class="x"><button type="button" onclick="dropRow(${i})" aria-label="Remove ${esc(P[r.pid]?.name||'empty row')}">Remove</button>`:''}</tr>`}`).join('');
@@ -22,7 +22,7 @@ function drawRows(){
 }
 function tot(){
   const s=K==='s',b=K==='in'||K==='out';let t=0;
-  R.forEach((r,i)=>{const v=toC(r.price)*mq(r);t+=v;if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?stk(r.pid):'';e.style.color=r.pid&&mq(r)>stk(r.pid)+(EDIT?.lines.find(l=>l.pid===r.pid)?.qty||0)&&K!=='in'?'var(--r)':''}const n=$('#ln'+i);if(n)n.innerHTML=lentNote(r)});
+  R.forEach((r,i)=>{const v=toC(r.price)*mq(r);t+=v;if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?stk(r.pid):'';e.classList.toggle('short',!!r.pid&&K!=='in'&&mq(r)>stk(r.pid)+(EDIT?.lines.find(l=>l.pid===r.pid)?.qty||0))}const n=$('#ln'+i);if(n)n.innerHTML=lentNote(r)});
   if(b)return;
   if(!s){$('#sub').textContent=peso(t);t+=toC($('#r_other').value)+toC($('#r_del').value)}
   $('#tot').textContent=peso(t);
@@ -52,15 +52,15 @@ function chooseItem(i,id){R[i].search='';setR(i,'pid',id)}
 function setR(i,k,v){R[i][k]=v;if(k==='pid'){R[i].lp='';if(v){R[i].price=pe(K==='s'?P[v].price:basePrice(P[v]));if(!mq(R[i]))R[i].qty=1}drawRows()}else tot()}
 const addR=(n=5)=>{R.push(...blank(n));drawRows();$('#rows').lastElementChild.scrollIntoView({block:'nearest'})};
 function saleForm(){
-  return `<div class="mbox entry">${mh('s','SALES')}<div class="sec">SOLD TO :</div><div class="f4">
+  return `<div class="mbox entry">${mh('New sale')}<h3 class="sec">Sold to</h3><div class="f4">
   <label>Date<input id="s_date" type="date" value="${today()}"></label>
   <label>Customer <div class="item-search"><input id="s_cust" autocomplete="off" placeholder="Type to search customers…" onfocus="searchCustomer(this.value)" oninput="searchCustomer(this.value)"><div id="cust-suggest" class="item-suggestions" hidden></div></div></label>
   <label>Account <div class="item-search"><input id="s_acc" autocomplete="off" placeholder="Select a customer first" onfocus="searchAccount(this.value)" oninput="searchAccount(this.value)" disabled><div id="acct-suggest" class="item-suggestions" hidden></div></div></label>
   <label>Mode of payment<select id="s_mode">${MODES.map(m=>`<option>${m}</option>`).join('')}</select></label>
   <label>DR Number<input id="s_dr" placeholder="Optional"></label><label>PO Number<input id="s_po" placeholder="Optional"></label><label>SI Number<input id="s_si" placeholder="Optional"></label>
   <label>Notes<input id="s_notes" placeholder="Required for Lost"></label></div>
-  <div class="w"><table class="mt s"><thead><tr><th>Quantity<th>Description<th>Base Price<th>Price<th>Total Price<th class="g">Remaining Stock</tr></thead><tbody id="rows"></tbody></table></div>
-  <div class="entry-foot"><button onclick="addR()">+ Rows</button><span><b>TOTAL</b> &nbsp; <b id="tot">₱0.00</b></span><button style="background:#8e7cc3;color:#fff" onclick="clearM()">Clear</button><button style="background:#8e7cc3;color:#fff" id="pb" onclick="postSale()">Add Record</button></div></div>`;
+  <div class="w"><table class="mt s"><thead><tr><th>Quantity<th>Item<th class="r">Base price<th class="r">Price<th class="r">Total<th class="r">Stock left</tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="entry-foot"><button onclick="addR()">Add rows</button><span>Total <b id="tot">₱0.00</b></span><button onclick="clearM()">Clear</button><button class="p" id="pb" onclick="postSale()">Record sale</button></div></div>`;
 }
 let selectedCustomer=null, selectedAccountId='', customerCache=[], accountCache=[];
 async function getCustomers(force){if(force||!customerCache.length)customerCache=await dayList('customers',force);return customerCache}
@@ -108,7 +108,7 @@ async function postSale(){
 function dailySales(){
  const d=today(),rows=D.filter(s=>s.date===d&&!s.rev).sort(lastFirst),posted=rows.filter(s=>!['Borrow','Lost'].includes(s.mode));
  const total=posted.reduce((n,s)=>n+(s.total||0),0),cash=rows.filter(s=>s.mode==='Cash').reduce((n,s)=>n+(s.total||0),0),check=rows.filter(s=>s.mode==='Check').reduce((n,s)=>n+(s.total||0),0),charge=rows.filter(s=>s.mode==='Charge').reduce((n,s)=>n+(s.total||0),0);
- return `<div class="detail-head" style="margin-bottom:18px"><div><h2 style="margin-bottom:5px">Daily Sales</h2><small style="color:var(--m)">Today's transactions · ${d}</small></div><div class="detail-actions"><button class="p" onclick="openM('s')">＋ Record Sales</button><button onclick="expSales()">Export CSV</button></div></div>
+ return `<div class="detail-head" style="margin-bottom:18px"><div><h2 style="margin-bottom:5px">Daily Sales</h2><small style="color:var(--m)">Today's transactions · ${d}</small></div><div class="detail-actions"><button onclick="expSales()">Export CSV</button></div></div>
  <div class="grid"><div class="card"><span>Total Sales Today</span><b>${peso(total)}</b></div><div class="card"><span>Transactions</span><b>${rows.length}</b></div><div class="card"><span>Cash</span><b>${peso(cash)}</b></div><div class="card"><span>Check</span><b>${peso(check)}</b></div><div class="card"><span>Charge</span><b>${peso(charge)}</b></div></div>
  ${cashBox()}
  <div class="card w"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><h3 style="margin:0">Today's Transactions</h3><span class="tag">${rows.length} records</span></div><table><thead><tr><th>Time / Date</th><th>DR No.</th><th>Customer</th><th>Account</th><th>Payment</th><th class="r">Amount</th><th>Encoder</th><th>Actions</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${clock(s.at)}<small class="sub">${niceDate(s.date)}</small></td><td>${esc(s.dr||'—')}</td><td>${esc(s.customer||'—')}</td><td>${esc(s.account||'—')}</td><td><span class="tag ${s.mode==='Charge'?'lo':s.mode==='Cash'?'ok':''}">${esc(s.mode||'—')}</span></td><td class="r"><b>${peso(s.total||0)}</b></td><td>${esc(s.byName||'—')}</td><td><button onclick="viewSale('${s.id}')">View</button> <button onclick="printDR('${s.id}')">Print</button> ${saleActions(s)}</td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--m)">No sales transactions recorded today.</td></tr>'}</tbody></table></div>`;
@@ -148,13 +148,13 @@ function editSale(id){
   if(s.borrow)return uiAlert('This payment came from the Borrow page. Reverse it here, then settle the item again.');
   const f=(k,label,v,more='')=>`<label>${label}<input id="es_${k}" value="${esc(v||'')}" ${more}></label>`,fixed=paidOf(s)>0||s.adj||s.lines.some(l=>backQty(s,l.pid));
   K='s';EDIT=s;R=s.lines.map(l=>({pid:l.pid,qty:l.qty,price:pe(l.price||0),np:''}));
-  $('#md').innerHTML=`<div class="mbox entry" role="dialog" aria-modal="true" aria-label="Edit sale">${mh('s','EDIT SALE')}<div class="sec">DR ${esc(s.dr||'—')}, recorded by ${esc(s.byName||'—')}</div><div class="f4">
+  $('#md').innerHTML=`<div class="mbox entry" role="dialog" aria-modal="true" aria-label="Edit sale">${mh('Edit sale')}<h3 class="sec">DR ${esc(s.dr||'—')}, recorded by ${esc(s.byName||'—')}</h3><div class="f4">
   ${f('date','Date',s.date,'type="date" required')}${f('customer','Customer',s.customer)}${f('account','Account',s.account)}
   <label>Mode of payment<select id="es_mode" ${fixed?'disabled title="A payment or return is already recorded"':''}>${(s.mode==='Borrow'?[...MODES,'Borrow']:MODES).map(m=>`<option ${m===s.mode?'selected':''}>${m}</option>`).join('')}</select></label>
   ${f('dr','DR Number',s.dr)}${f('po','PO Number',s.po)}${f('si','SI Number',s.si)}${f('notes','Notes',s.notes)}</div>
-  <div class="w"><table class="mt s"><thead><tr><th>Quantity<th>Description<th>Base Price<th>Selling Price<th>Total Price<th class="g">Remaining Stock<th>Remove</tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="w"><table class="mt s"><thead><tr><th>Quantity<th>Item<th class="r">Base price<th class="r">Price<th class="r">Total<th class="r">Stock left<th>Remove</tr></thead><tbody id="rows"></tbody></table></div>
   <label class="why">Reason for the change<input id="es_why" placeholder="Required"></label>
-  <div class="entry-foot"><button onclick="addR(1)">+ Add item</button><span>Before: ${peso(s.total)} &nbsp; <b>TOTAL</b> &nbsp; <b id="tot"></b></span><button class="p" id="pb" onclick="saveSaleEdit()">Save changes</button></div></div>`;
+  <div class="entry-foot"><button onclick="addR(1)">+ Add item</button><span>Before: ${peso(s.total)} &nbsp; Total <b id="tot"></b></span><button class="p" id="pb" onclick="saveSaleEdit()">Save changes</button></div></div>`;
   $('#md').classList.add('on');document.body.style.overflow='hidden';drawRows();
 }
 function dropRow(i){
