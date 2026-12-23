@@ -46,8 +46,8 @@ const banksRef=()=>fs.doc('meta/banks'),entryRef=id=>fs.doc('bankEntries/'+id);
 const refuse=m=>{uiAlert(m);return false},MOVED='This changed on another device. Check the page, then try again.';
 const getAcct=async(t,bank)=>(await t.get(banksRef())).data()?.list?.[bank]||{};
 // sign -1 takes an entry back out. nums = the result of useNumber or freeNumber, old = the account before it
-function putTotals(t,bank,{amt=0,date,gross=0,tax=0},sign=1,nums,old){
-  const x={};if(amt)x.net={[date.slice(0,7)]:inc(sign*amt)};if(gross){x.int={[date.slice(0,4)]:inc(sign*gross)};x.tax={[date.slice(0,4)]:inc(sign*tax)}}
+function putTotals(t,bank,{amt=0,date,gross=0,tax=0,start=0},sign=1,nums,old){
+  const x={};if(start)x.start=inc(sign*start);if(amt)x.net={[date.slice(0,7)]:inc(sign*amt)};if(gross){x.int={[date.slice(0,4)]:inc(sign*gross)};x.tax={[date.slice(0,4)]:inc(sign*tax)}}
   if(nums){
     const miss={...nums.miss};for(const k in old.miss||{})if(!miss[k])miss[k]=firebase.firestore.FieldValue.delete();
     x.last=nums.last;if(Object.keys(miss).length)x.miss=miss; // an empty map would erase the saved one, even in a merge
@@ -130,7 +130,7 @@ function cancelEntry(id,how,why){
     const e=(await t.get(entryRef(id))).data();if(!e)throw Error(MOVED);const cust=e.kind==='customer',gone=how==='delete';
     if(cust&&gone)throw Error('A customer check cannot be removed. Mark it as bounced.');if(e.void&&!gone)throw Error('This is already void.');
     if(!e.void&&!e.open&&['check','customer'].includes(e.kind))throw Error('This check is marked as cleared. Undo that first.');
-    const a=gone&&e.kind==='check'?await getAcct(t,e.bank):null,undo=[];let exp=null;
+    const a=e.kind==='check'?await getAcct(t,e.bank):null,undo=[];let exp=null;
     if(!e.void){
       const [pay,doc]=cust?['payments','sales']:['supplierPayments','restocks'];
       for(const p of e.pays||[]){const x=await t.get(fs.doc(pay+'/'+p.id)),d=await t.get(fs.doc(doc+'/'+p.doc));if(x.exists&&!x.data().cancelled)undo.push([x,d,p.amount])}
@@ -138,11 +138,12 @@ function cancelEntry(id,how,why){
     }
     for(const [x,d,amount] of undo){
       t.update(x.ref,{cancelled:true,...(cust?{at:TS}:{})}); // the new time makes other devices read it again
-      if(d.exists){const r=d.data(),dead=r.reversed||r.rev||r.deleted;t.update(d.ref,{paid:inc(-amount),...(dead?{}:{open:true})})}
+      if(d.exists){const r=d.data(),dead=r.reversed||r.rev||r.deleted;t.update(d.ref,{paid:inc(-amount),...(dead?{}:{open:saleBalance({...r,paid:(r.paid||0)-amount})>0})})}
     }
     if(exp)putReverse(t,exp);
     if(gone)t.delete(entryRef(id));else t.update(entryRef(id),{open:false,void:true,why:why.trim()});
-    const counted=!e.void&&!cust;if(counted||a)putTotals(t,e.bank,counted?e:{},-1,a?freeNumber(a,e.no):null,a);
+    const counted=!e.void&&!cust,early=a&&!gone&&hasBal(a)&&e.date.slice(0,7)<=a.from; // already taken off the starting balance, so the money goes back there
+    if(counted||gone)putTotals(t,e.bank,counted?{amt:e.amt,date:e.date,gross:e.gross,tax:e.tax,start:early?e.amt:0}:{},-1,a&&gone?freeNumber(a,e.no):null,a);
     aud(t,cust?'CHECK_BOUNCE':e.kind!=='check'?'BANK_ENTRY_DELETE':gone?'CHECK_DELETE':'CHECK_VOID','bankEntries',id,{bank:BANKS[e.bank]||'',kind:e.kind,check:e.no,name:e.who,amount:Math.abs(e.amt),date:e.date,note:e.note||''},null,why.trim());
   },false);
 }

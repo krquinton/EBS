@@ -104,6 +104,8 @@ const ops = {
   'clear a check': [up('bankEntries/rcbc_1', { date: '~' }), 'bank'], 'change the amount of a check': [up('bankEntries/rcbc_1', { amt: '*' })], 'change the number of a check': [up('bankEntries/rcbc_1', { no: '~' })],
   'delete a check': [async u => { const p = id('bankEntries'); await commit('root', [set(p, { kind: 'check', by: 'x' })]); return commit(u, [del(p)]) }, 'bank'],
   'delete a customer check': [async u => { const p = id('bankEntries'); await commit('root', [cust(p)]); return commit(u, [del(p)]) }],
+  'open the sale of a bounced check': [u => list(u, 'sales/s'), ...readers, 'expenses', 'payroll', 'bank'], 'open the payment of a bounced check': [u => list(u, 'payments/bychk'), ...readers, 'expenses', 'payroll', 'bank'],
+  'customer check with a false date': [u => commit(u, [cust(id('bankEntries'), { by: u, got: '"><img src=x>' })])], 'customer check with a false id': [u => commit(u, [cust(`bankEntries/x'${++seq}`, { by: u })])],
   'read a customer check': [u => list(u, 'bankEntries/cust'), 'bank', 'saleAdmin'], 'look for a customer check that was wiped': [u => missing(u, 'bankEntries/none'), 'bank', 'saleAdmin'], 'read one issued check': [u => list(u, 'bankEntries/rcbc_1'), 'bank'],
   'void an open customer check': [async u => { const p = id('bankEntries'); await commit('root', [cust(p)]); return commit(u, [upd(p, { open: false, void: true, why: 'x' })]) }, 'bank', 'saleAdmin'],
   'void a cleared customer check': [async u => { const p = id('bankEntries'); await commit('root', [cust(p, { open: false })]); return commit(u, [upd(p, { void: true })]) }, 'bank'],
@@ -116,7 +118,7 @@ const ops = {
   'list users': [u => list(u, 'users')], 'edit another user': [up('users/none', { active: true })], 'create user': [u => commit(u, [set(id('users'), { role: 'encoder' })])],
 };
 const day = new Date(Date.now() + 288e5).toISOString().slice(0, 10), exp = (path, more) => set(path, { date: day, cat: 'Gas', amount: 5, fromSales: 2, undone: false, ...more });
-const cust = (path, more) => set(path, { bank: '', kind: 'customer', no: '5', amt: 5, open: true, void: false, by: 'x', ...more }), now = w => ({ ...w, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
+const cust = (path, more) => set(path, { bank: '', kind: 'customer', date: '2026-12-01', got: '2026-12-01', no: '5', amt: 5, open: true, void: false, by: 'x', ...more }), now = w => ({ ...w, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] });
 const missing = async (u, path) => (await list(u, path)) === 404 ? 200 : 403; // allowed to look, nothing there
 const shut = u => set('cashDays/' + day, { date: day, count: 1, taken: 1, by: u });
 const answer = async (u, data, amount) => { const p = id('cashRequests'); await commit('root', [set(p, { type: 'EXP', amount: 5, status: 'pending', by: 'x' })]); return commit(u, [upd(p, data), ...(amount ? [exp('expenses/' + p.slice(13), { by: u, amount })] : [])]) };

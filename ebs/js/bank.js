@@ -47,7 +47,7 @@ function bankRow(e,one,bal){
   const cust=e.kind==='customer',chk=cust||e.kind==='check',later=e.date>today(),b=(label,fn,cls='')=>`<button${cls} aria-label="${label}: ${esc(e.no?'check '+e.no:KINDS[e.kind])}" onclick="${fn}">${label}</button> `;
   const tag=e.void?`<span class="tag no">${cust?'Bounced':'Void'}</span>`:!chk?'':!e.open?'<span class="tag ok">Cleared</span>':later?'<span class="tag">Post-dated</span>':'<span class="tag lo">Not cleared</span>';
   const what=chk?`<b>${esc(e.who||'Void check')}</b><small class="sub">${esc([cust&&'Customer check',e.from,e.note,e.why].filter(Boolean).join(', '))}</small>`:`<b>${KINDS[e.kind]}</b><small class="sub">${e.kind==='interest'?`Earned ${peso(e.gross)}, tax ${peso(e.tax)}`:esc(e.note)}</small>`;
-  const undo=mayUndo(e),acts=e.void?cust||!undo?'':b('Remove',`cancelForm('${e.id}')`):chk&&!e.open?b('Undo',`setCleared('${e.id}',false)`):(chk&&!later?b('Cleared',cust?`clearForm('${e.id}')`:`setCleared('${e.id}',true)`,' class="p"'):'')+(undo?b(cust?'Bounced':'Cancel',`cancelForm('${e.id}')`):'');
+  const undo=mayUndo(e),acts=e.void?cust||!undo?'':b('Remove',`cancelForm('${e.id}')`):chk&&!e.open?b('Undo',`setCleared('${e.id}',false)`):(cust?b('Move',`depositForm('${e.id}')`):'')+(chk&&!later?b('Cleared',cust?`clearForm('${e.id}')`:`setCleared('${e.id}',true)`,' class="p"'):'')+(undo?b(cust?'Bounced':'Cancel',`cancelForm('${e.id}')`):'');
   return `<tr class="${e.void?'void':later?'later':''}"><td>${niceDate(e.date)}${one?'':`<td>${BANKS[e.bank]}`}<td><b>${esc(e.no||'—')}</b><td>${what}<td class="r amt">${e.amt>0?peso(e.amt):''}<td class="r amt">${e.amt<0?peso(-e.amt):''}${bal?`<td class="r">${e.bal===null?'':`<b class="${e.bal<0?'bad':''}">${peso(e.bal)}</b>`}`:''}<td>${tag}<td class="acts">${acts}</tr>`;
 }
 
@@ -55,13 +55,13 @@ function bankRow(e,one,bal){
 const bankPick=(id,now,more='')=>`<label>Account<select id="${id}"${more}>${Object.entries(BANKS).map(([k,n])=>`<option value="${k}"${k===now?' selected':''}>${n}</option>`).join('')}</select></label>`;
 const nowBank=()=>BANK_VIEW==='all'?'rcbc':BANK_VIEW;
 // supplier and list (its unpaid deliveries) are given when it opens from Suppliers
-async function checkForm({bank=nowBank(),no,supplier=null,list=null,done}={}){
+async function checkForm({bank=nowBank(),no,supplier=null,list=null,picked,amount,done}={}){
   if(!navigator.onLine)return uiAlert('This needs an internet connection.');
   let acct=BK?.acct;if(!acct)try{acct=(await banksRef().get({source:'server'})).data()?.list||{}}catch(e){return uiAlert('The checking accounts could not be loaded: '+e.message)}
   const kinds=[...(can('supplierPay')?[['sup','Supplier delivery']]:[]),...(can('expenses','payroll')?[['exp','Expense']]:[]),['other','Other']];
-  CK={acct,supplier,list,fixed:!!supplier,kinds,done};
+  CK={acct,supplier,list,picked,fixed:!!supplier,kinds,done};
   hrModal(`<h3>Issue check</h3><form onsubmit="submitCheck(event)"><div class="f">${bankPick('kB',bank,` onchange="$('#kN').value=nextCheck(CK.acct[this.value])"`)}<label>Check number<input id="kN" inputmode="numeric" autocomplete="off" required value="${esc(no||nextCheck(acct[bank]))}"></label><label>Date on the check<input id="kD" type="date" required value="${today()}"></label></div>${supplier?'':'<h4>What is it for?</h4>'}<div id="kF"></div><div id="kX"></div>${hrEnd('Save check')}</form>`);
-  checkKind(kinds[0][0]);
+  checkKind(kinds[0][0]);if(amount){$('#kA').value=pe(amount);checkTax()}
 }
 function checkKind(k){
   CK.kind=k;$('#kF').innerHTML=CK.fixed?'':seg(CK.kinds,k,'checkKind');
@@ -78,7 +78,7 @@ async function checkSupplier(id){
 }
 function checkList(){
   CK.list=CK.list.filter(isUnpaid).sort(oldestFirst);const all=CK.fixed&&CK.list.length===1;
-  $('#kL').innerHTML=CK.list.map((r,i)=>`<label><input type="checkbox" value="${esc(r.id)}"${!i||all?' checked':''} onchange="checkSum()"><span><b>${r.ref?'Invoice '+esc(r.ref):'No invoice'}</b><small class="sub">${niceDate(r.date)}</small></span><b>${peso(saleBalance(r))}</b></label>`).join('')||'<p class="sub">No unpaid deliveries.</p>';checkSum();
+  $('#kL').innerHTML=CK.list.map((r,i)=>`<label><input type="checkbox" value="${esc(r.id)}"${(CK.picked?r.id===CK.picked:!i)||all?' checked':''} onchange="checkSum()"><span><b>${r.ref?'Invoice '+esc(r.ref):'No invoice'}</b><small class="sub">${niceDate(r.date)}</small></span><b>${peso(saleBalance(r))}</b></label>`).join('')||'<p class="sub">No unpaid deliveries.</p>';checkSum();
 }
 const ticked=(sel,list)=>{const on=[...document.querySelectorAll(sel+' :checked')].map(x=>x.value);return list.filter(r=>on.includes(r.id))};
 const cutsOf=(list,amount)=>payCuts(list.map(r=>({id:r.id,date:r.date||'',left:saleBalance(r)})),amount); // oldest first
@@ -105,7 +105,7 @@ const entryTax=()=>{$('#eT').value=pe(Math.round(toC($('#eA').value)*.2));entryN
 async function submitEntry(ev,id){ev.preventDefault();const v=i=>$('#'+i)?.value||'',e={id,bank:v('eB'),kind:v('eK'),date:v('eD'),amount:toC(v('eA')),tax:toC(v('eT')),note:v('eN')};if(await saveBankEntry(e))showEntry(e.bank,e.date)}
 
 const entryName=e=>['check','customer'].includes(e.kind)?`check ${e.no}`:KINDS[e.kind];
-function depositForm(id){const e=bankEntry(id);if(e)hrModal(`<h3>Deposit check ${esc(e.no)}</h3><p>${esc(e.who)}, ${peso(e.amt)}, dated ${niceDate(e.date)}.</p><form onsubmit="event.preventDefault();depositCheck('${id}',$('#gB').value)"><div class="f">${bankPick('gB',nowBank())}</div>${hrEnd('Deposit check')}</form>`)}
+function depositForm(id){const e=bankEntry(id);if(e)hrModal(`<h3>${e.bank?'Move':'Deposit'} check ${esc(e.no)}</h3><p>${esc(e.who)}, ${peso(e.amt)}, dated ${niceDate(e.date)}.</p><form onsubmit="event.preventDefault();depositCheck('${id}',$('#gB').value)"><div class="f">${bankPick('gB',e.bank?Object.keys(BANKS).find(k=>k!==e.bank):nowBank())}</div>${hrEnd(e.bank?'Move check':'Deposit check')}</form>`)}
 function clearForm(id){const e=bankEntry(id);if(e)hrModal(`<h3>Check ${esc(e.no)} cleared?</h3><p>${esc(e.who)}, ${peso(e.amt)}. It will be added to the ${BANKS[e.bank]} balance.</p><form onsubmit="event.preventDefault();setCleared('${id}',true,$('#cD').value)"><div class="f"><label>Date it entered the account<input id="cD" type="date" value="${today()}" min="${e.got}" max="${today()}" required></label></div>${hrEnd('Mark as cleared')}</form>`)}
 async function cancelForm(id){
   const e=bankEntry(id);if(!e)return;const cust=e.kind==='customer',chk=e.kind==='check',why='<div class="f"><label>Reason<input id="xW" required></label></div>',form=(how,label)=>`<form onsubmit="submitCancel(event,'${id}')">${how}${why}${hrEnd(label,'Keep it')}</form>`;let given='';

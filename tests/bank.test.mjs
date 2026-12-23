@@ -107,16 +107,25 @@ custDb(); db['bankEntries/k'].bank = ''; await no(B.setCleared('k', true, day), 
 // starting balance
 await ok(B.saveStart('mbtc', 0, '2026-11')); assert.deepEqual([bank('mbtc').start, bank('mbtc').from, net('2026-12', 'mbtc')], [0, '2026-11', 5000000]); await ok(B.saveStart('mbtc', null, '')); assert.equal(bank('mbtc').start, null); await no(B.saveStart('mbtc', NaN, '2026-11'), /balance/);
 
+// a check already taken off the starting balance: voiding it gives the money back, removing a typing mistake does not
+for (const [how, start] of [['void', 1300], ['delete', 1000]]) { fresh(); await ok(B.saveStart('rcbc', 1000, '2026-11')); await ok(B.saveCheck(gas({ bank: 'rcbc', kind: 'other', no: '9', date: '2026-11-20', amount: 300 }))); await ok(B.cancelEntry('rcbc_9', how, 'x')); assert.equal(bankSums(bank(), [], day).now, start) }
+// a bounced check for a sale that was returned in full leaves nothing to collect
+custDb(); Object.assign(db['sales/s1'], { adj: 3850000 }); await ok(B.cancelEntry('k', 'void', 'x')); assert.deepEqual([db['sales/s1'].paid, db['sales/s1'].open, db['sales/s2'].open], [0, false, true]);
+
 /* ---------- page ---------- */
 let allow = () => true; const els = {}, el = k => els[k] ??= { focus() {}, classList: { add() {} } };
-const penv = { ...env, esc: v => String(v ?? '').replace(/</g, '&lt;').replace(/>/g, '&gt;'), $: el, can: (...k) => k.some(x => allow(x)), cur: 'bank', dayLabel: d => d };
+const penv = { ...env, pe: c => (c / 100).toFixed(2), document: { querySelectorAll: () => [{ value: 'd2' }] }, esc: v => String(v ?? '').replace(/</g, '&lt;').replace(/>/g, '&gt;'), $: el, can: (...k) => k.some(x => allow(x)), cur: 'bank', dayLabel: d => d };
 const G = new Function(...Object.keys(penv), read('pay.js') + read('expenses.js') + read('bills.js') + read('customer-trail.js') + read('suppliers.js') + read('bank-data.js') + read('bank.js') + ';return{bankPage,checkForm,entryForm,md:()=>$("#md").innerHTML,show:(bk,v,s)=>{BK=bk;BANK_VIEW=v;BANK_SHOW=s},kinds:()=>CK.kinds.map(k=>k[0])}')(...Object.values(penv));
 const E1 = { id: 'rcbc_1', bank: 'rcbc', kind: 'check', no: '01', who: '<b>x</b>', note: '', date: '2026-12-10', amt: -100, open: true, void: false, pays: [], exp: '' }, E2 = { id: 'k', bank: 'mbtc', kind: 'customer', no: '9', who: 'Cust', note: 'DR 1', date: '2026-12-11', got: '2026-12-11', amt: 70, open: true, void: false, pays: [] }, E3 = { ...E1, id: 'dep', kind: 'deposit', no: '', open: false, amt: 500, note: 'Sales' };
 const bk = { month: '2026-12', acct: { rcbc: { start: 1000, from: '2026-11', last: '01', net: { '2026-12': 400 } } }, open: [E1, E2], rows: [E1, E2, E3] };
 G.show(bk, 'all', 'all'); let h = G.bankPage(); assert.equal(h.match(/card acct/g).length, 2); assert.match(h, /<th>Bank<th>/); assert.ok(!h.includes('>Balance<')); assert.ok(h.includes('&lt;b&gt;x&lt;/b&gt;') && !h.includes('<b>x</b>'));
 G.show(bk, 'rcbc', 'all'); h = G.bankPage(); assert.equal(h.match(/card acct/g).length, 1); assert.match(h, />Balance</); assert.ok(!h.includes('Cust')); assert.match(h, /P1400/); assert.match(h, /P900/); // today, and after the check
-G.show(bk, 'mbtc', 'all'); h = G.bankPage(); assert.ok(!h.includes('>Balance<')); assert.match(h, /Set starting balance/);
+G.show(bk, 'mbtc', 'all'); h = G.bankPage(); assert.match(h, /depositForm\('k'\)/); // a check in the wrong account can be moved
+ assert.ok(!h.includes('>Balance<')); assert.match(h, /Set starting balance/);
 G.show(bk, 'all', 'open'); h = G.bankPage(); assert.match(h, /Cust/); assert.ok(!h.includes('Sales'));
 G.show({ ...bk, open: null }, 'all', 'all'); assert.match(G.bankPage(), /Loading/); G.show({ ...bk, error: 'x<' }, 'all', 'all'); assert.match(G.bankPage(), /role="alert".*x&lt;/s);
 G.show(bk, 'all', 'all'); allow = k => k === 'bank'; await G.checkForm(); assert.deepEqual(G.kinds(), ['other']); G.entryForm(); assert.ok(!G.md().includes('Bank charge')); allow = k => k !== 'supplierPay'; await G.checkForm(); assert.deepEqual(G.kinds(), ['exp', 'other']); G.entryForm(); assert.ok(G.md().includes('Bank charge'));
+// from Suppliers, the delivery and amount already chosen are kept
+allow = () => true; await G.checkForm({ supplier: { id: 'v', name: 'V' }, list: [{ id: 'd1', open: true, total: 500, paid: 0, date: '2026-12-01' }, { id: 'd2', open: true, total: 900, paid: 0, date: '2026-12-02' }], picked: 'd2', amount: 400 });
+assert.match(els['#kL'].innerHTML, /value="d2" checked/); assert.ok(!els['#kL'].innerHTML.includes('value="d1" checked')); assert.equal(Number(els['#kA'].value), 4);
 console.log('bank checks passed');

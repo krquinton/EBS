@@ -32,4 +32,11 @@ assert.deepEqual(e.pays.map(p => [p.doc, p.amount]), [['s1', 38500], ['s', 11500
 assert.ok(r.pays.every(p => p.check && p.ref === '553021' && p.date === '2026-12-22' && p.method === 'Check'));
 assert.equal((await pay({}, 40, { ...chk, py_bank: '' })).entry.bank, '');
 for (const x of [{ py_no: '' }, { py_cdate: '' }]) { r = await pay({}, 40, { ...chk, ...x }); assert.equal(r.n, 0); assert.equal(r.alerts.length, 1) }
+// the customer page also reads payments of a sale whose only check bounced
+{
+  const asked = [], docs = l => ({ docs: l.map(d => ({ id: d.id, data: () => d })), forEach(f) { this.docs.forEach(f) } });
+  const env = { D: [{ id: 'c' }], TRAIL: null, $: () => null, C: c => ({ get: async () => docs([]), where: (f, op, ids) => ({ get: async () => { asked.push(...ids); return docs([{ id: 'p', cancelled: true }]) } }) }), sales: docs([{ id: 'a', mode: 'Charge', paid: 0 }, { id: 'b', mode: 'Cash', paid: 0 }]) };
+  delete env.TRAIL; const t = await new Function(...Object.keys(env), src + ';trailSales=async()=>sales;trailTo=()=>{};return customerDetails("c").then(()=>TRAIL)')(...Object.values(env));
+  assert.equal(t.error, ''); assert.deepEqual(asked, ['a']); assert.equal(t.payments.length, 1);
+}
 console.log('payment checks passed');

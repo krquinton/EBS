@@ -16,7 +16,7 @@ async function customerDetails(id){
   try{
     const [as,ss]=await Promise.all([C(`customers/${id}/accounts`).get(),trailSales(c)]);
     t.accounts=as.docs.map(d=>({id:d.id,...d.data()}));t.sales=ss.docs.map(d=>({id:d.id,...d.data()})).filter(s=>!s.deleted).sort((x,y)=>String(y.date||'').localeCompare(String(x.date||'')));
-    const paid=t.sales.filter(s=>s.paid>0).map(s=>s.id); // unpaid sales have no payments to read
+    const paid=t.sales.filter(s=>s.paid>0||s.mode==='Charge').map(s=>s.id); // an unpaid charge may have a payment whose check bounced
     for(let i=0;i<paid.length;i+=30)(await C('payments').where('sale','in',paid.slice(i,i+30)).get()).forEach(d=>t.payments.push(d.data()));
     t.payments.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
   }catch(e){t.error=e.message}
