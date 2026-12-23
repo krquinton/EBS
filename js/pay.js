@@ -45,3 +45,9 @@ function buildHours(bt,week,sheet,team,vals,days,saveId){
   bt.set(fs.doc('timesheets/'+week),{week,open:true,...(Object.keys(hrs).length?{hrs}:{}),saved:Object.fromEntries(days.map(d=>[d,true])),saves:{[me.uid]:saveId},by:me.uid,byName:me.name,at:TS},{merge:true});
   if(Object.keys(after).length)aud(bt,'HOURS_EDIT','timesheets',week,before,after,'');
 }
+
+// Final = hours are done and waiting for payment. It locks the hours until the week is opened again. bt = a batch or a transaction.
+function setFinal(bt,week,on){
+  bt.update(fs.doc('timesheets/'+week),{final:on,by:me.uid,byName:me.name,at:TS});
+  aud(bt,on?'HOURS_FINAL':'HOURS_REOPEN','timesheets',week,null,{week:weekName(week)},'');
+}
