@@ -61,6 +61,10 @@ assert.equal(rule(r, 'low')[0].check.byName, 'Carla'); assert.equal(rule(r, 'can
 // a failed sync changes nothing
 db.sales.x = sale('2026-12-22', 'Cash', [line('nail', 1, 100, 60)], { at: at('2026-12-22T15:30:00') }); const before = JSON.stringify(A); fail = true;
 await assert.rejects(anlSync(A, later)); assert.equal(JSON.stringify(A), before); fail = false; await anlSync(A, later); assert.ok(A.sales.x);
+// deleting a sale takes its earlier payments and returns with it, though those keep their old time
+db.returns.rx = { ...db.returns.r, sale: 'x', amount: 100, cogs: 60, at: at('2026-12-22T15:31:00') }; db.payments.px = { ...db.payments.p, sale: 'x', at: at('2026-12-22T15:31:00') }; await anlSync(A, later); assert.ok(A.returns.rx && A.payments.px);
+const still = anlTotals(A, '2026-12-22', '2026-12-22').sold; db.sales.x.deleted = db.returns.rx.cancelled = db.payments.px.cancelled = true; db.auditLogs.dx = { ...db.auditLogs.v, action: 'SALE_DELETE', eid: 'x', at: at('2026-12-22T16:00:00') };
+db.returns.rx.at = db.payments.px.at = at('2026-12-22T09:00:00'); await anlSync(A, later); assert.ok(!A.returns.rx && !A.payments.px); assert.equal(anlTotals(A, '2026-12-22', '2026-12-22').sold, still); // the sale and its return were both 100
 // markup
 const M = { sales: {
   a: sale('2026-12-20', 'Cash', [line('nail', 1, 150, 100), line('cement', 10, 104, 100)]), b: sale('2026-12-21', 'Charge', [line('nail', 3, 110, 100), line('pipe', 1, 105, 100)]),

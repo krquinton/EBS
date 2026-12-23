@@ -1,7 +1,8 @@
 /* ---------- void (reversal), reconcile, conflicts, audit ---------- */
 async function voidSale(id){
   const s=D.find(x=>x.id===id);
-  if(s.paid>0||s.adj||Object.values(s.ret||{}).some(v=>v>0))return uiAlert('Cannot void: a payment or return has already been recorded.');
+  if(s.paid>0||s.adj||Object.values(s.ret||{}).some(v=>v>0))return uiAlert('A payment or return is already recorded, so this cannot be reversed. Use Delete instead: it also cancels those.');
+  if(!await cashFree(saleCash(s)?[s.date]:[]))return;
   if(!await uiConfirm(`Reverse DR ${s.dr||'—'} (${peso(s.total)})? ${s.borrow?'The item goes back to They owe on the Borrow page. Stock does not change.':'This restores stock and retains the transaction in history.'}`))return;const why=await uiPrompt('Reason for voiding (required)');if(!why)return;
   const bt=fs.batch(),date=today();
   if(s.borrow)reopenLent(bt,s);else s.lines.forEach(l=>{bt.set(nid('movements'),{pid:l.pid,qty:l.qty,type:'REVERSAL',ref:id,date,by:me.uid,byName:me.name,cost:l.cost,reason:why,at:TS});bt.update(fs.doc('products/'+l.pid),{stock:inc(l.qty)})});

@@ -24,7 +24,7 @@ assert.deepEqual(payCuts([{ id: 'b', date: '2026-12-02', left: 300 }, { id: 'a',
 
 // cash on hand
 const day = '2026-12-19', s = (date, t, more = {}) => ({ date, mode: 'Cash', total: t, ...more }), x = (date, fromSales) => ({ date, fromSales });
-const c = { day, last: { date: '2026-12-17', count: 3000 }, sales: [s('2026-12-17', 9), s('2026-12-18', 500), s(day, 1000), s(day, 7, { mode: 'Check' }), s(day, 7, { rev: {} }), s('2026-12-20', 7)], payments: [{ date: day, method: 'Cash', amount: 200 }, { date: day, method: 'GCash', amount: 9 }], returns: [{ date: day, mode: 'Cash', amount: 50 }, { date: day, mode: 'Charge', amount: 9 }], expenses: [x('2026-12-17', 9), x('2026-12-18', 100), x(day, 300), x(day, -300)] };
+const c = { day, last: { date: '2026-12-17', count: 3000 }, sales: [s('2026-12-17', 9), s('2026-12-18', 500), s(day, 1000), s(day, 7, { mode: 'Check' }), s(day, 7, { rev: {} }), s('2026-12-20', 7)], payments: [{ date: day, method: 'Cash', amount: 200 }, { date: day, method: 'GCash', amount: 9 }, { date: day, method: 'Cash', amount: 9, cancelled: true }], returns: [{ date: day, mode: 'Cash', amount: 50 }, { date: day, mode: 'Charge', amount: 9 }, { date: day, mode: 'Cash', amount: 9, cancelled: true }], expenses: [x('2026-12-17', 9), x('2026-12-18', 100), x(day, 300), x(day, -300)] };
 assert.deepEqual(cashNow(c), { open: 3000, sales: 1500, paid: 200, ref: 50, out: 100, now: 4550 });
 assert.equal(cashNow({ ...c, last: undefined }).now, 1000 + 200 - 50); // before the first closing only today counts
 

@@ -86,10 +86,15 @@ service cloud.firestore {
         (type() == 'RESTOCK_REVERSAL' && can('reverse')));
     }
     match /sales/{id} {
+      // Cash of a closed day was already counted, so an edit, reverse or delete may not change it.
+      function cash(d) { return d.get('mode', '') == 'Cash' && d.get('deleted', false) != true && !('rev' in d) ? d.get('total', 0) : 0; }
+      function settled(d) { return cash(d) != 0 && exists(/databases/$(db)/documents/cashDays/$(d.date)); }
+      function sameCash() { return cash(resource.data) == cash(request.resource.data) && resource.data.get('date', '') == request.resource.data.get('date', ''); }
       allow read: if readSales() || cashier();
       allow create: if can('sales') && mine() && request.resource.data.total is number && request.resource.data.lines is list && request.resource.data.lines.size() > 0;
       // Edit, reverse and delete (immutable: by, byName, at)
-      allow update: if can('saleAdmin') && !changed().hasAny(['by','byName','at']);
+      allow update: if can('saleAdmin') && !changed().hasAny(['by','byName','at'])
+        && (sameCash() || (!settled(resource.data) && !settled(request.resource.data)));
       // Payments, returns and borrowed items
       allow update: if can('sales') && changed().hasOnly(['paid','open','ret','borrowOpen','rtn','adj']);
     }
@@ -130,8 +135,13 @@ service cloud.firestore {
       allow create: if can('sales') && mine() && request.resource.data.dir in ['in','out'] && request.resource.data.lines is list && request.resource.data.lines.size() > 0;
       allow update: if (can('sales') || can('saleAdmin')) && changed().hasOnly(['ret','paid','open','prices']);
     }
-    match /payments/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number && request.resource.data.amount > 0; }
-    match /returns/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number; }
+    match /payments/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number && request.resource.data.amount > 0;
+      // Cancelled together with its deleted sale, unless its cash was already counted.
+      allow update: if can('saleAdmin') && changed().hasOnly(['cancelled']) && request.resource.data.cancelled == true && getAfter(/databases/$(db)/documents/sales/$(resource.data.sale)).data.deleted == true
+        && !(resource.data.get('method', '') == 'Cash' && exists(/databases/$(db)/documents/cashDays/$(resource.data.date))); }
+    match /returns/{id} { allow read: if readSales() || cashier(); allow create: if can('sales') && mine() && request.resource.data.amount is number;
+      allow update: if can('saleAdmin') && changed().hasOnly(['cancelled']) && request.resource.data.cancelled == true && getAfter(/databases/$(db)/documents/sales/$(resource.data.sale)).data.deleted == true
+        && !(resource.data.get('mode', '') == 'Cash' && exists(/databases/$(db)/documents/cashDays/$(resource.data.date))); }
     match /borrowReturns/{id} { allow read: if readSales(); allow create: if can('sales') && mine() && request.resource.data.qty is number && request.resource.data.qty > 0; }
     match /stockCounts/{id} { allow read: if can('count'); allow create: if can('count') && mine(); }
     match /auditLogs/{id} { allow read: if can('audit') || can('analytics'); allow create: if act() && mine(); }
@@ -198,7 +208,7 @@ service cloud.firestore {
     }
     // A closed day. Only today can be closed or opened again; the audit log keeps the figures.
     match /cashDays/{date} {
-      allow read: if cashier();
+      allow read: if cashier() || can('saleAdmin');
       allow create: if can('expenses') && mine() && date == request.resource.data.date && isToday(date) && request.resource.data.count >= 0 && request.resource.data.taken >= 0;
       allow delete: if can('expenses') && isToday(date);
     }

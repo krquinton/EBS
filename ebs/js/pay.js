@@ -27,8 +27,8 @@ function payCuts(advs,amount){const cuts=[];for(const a of [...advs].sort(oldest
 function cashNow({day,last,sales,payments,returns,expenses}){
   const since=x=>x.date<=day&&(last?x.date>last.date:x.date===day),r={open:last?last.count:0};
   r.sales=total(sales.filter(s=>since(s)&&s.mode==='Cash'&&!s.rev&&!s.deleted),s=>s.total||0);
-  r.paid=total(payments.filter(p=>since(p)&&p.method==='Cash'),p=>p.amount);
-  r.ref=total(returns.filter(x=>since(x)&&x.mode==='Cash'),x=>x.amount||0);
+  r.paid=total(payments.filter(p=>since(p)&&!p.cancelled&&p.method==='Cash'),p=>p.amount);
+  r.ref=total(returns.filter(x=>since(x)&&!x.cancelled&&x.mode==='Cash'),x=>x.amount||0);
   r.out=total(expenses.filter(since),e=>e.fromSales);
   r.now=r.open+r.sales+r.paid-r.ref-r.out;return r;
 }
