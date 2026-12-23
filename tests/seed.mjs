@@ -12,7 +12,7 @@ await need(await fetch(`${B.replace('/v1/', '/emulator/v1/')}`, { method: 'DELET
 await need(await fetch(`${A}/emulator/v1/projects/${P}/accounts`, { method: 'DELETE', headers: owner }));
 
 const docs = {}, base = { sales: true, customers: true, reports: true };
-const users = { encoder: { name: 'Ana', role: 'encoder', perms: base }, stock: { name: 'Ben', role: 'encoder', perms: { ...base, restock: true, price: true } }, off: { name: 'Off', role: 'encoder', perms: base, active: false }, boss: { name: 'Boss', role: 'superadmin' }, admin: { name: 'Admin', role: 'admin', perms: { ...base, payroll: true, hours: true, request: true, expenses: true } }, hours: { name: 'Marites', role: 'encoder', perms: { hours: true, request: true } } };
+const users = { encoder: { name: 'Ana', role: 'encoder', perms: base }, stock: { name: 'Ben', role: 'encoder', perms: { ...base, restock: true, price: true } }, off: { name: 'Off', role: 'encoder', perms: base, active: false }, boss: { name: 'Boss', role: 'superadmin' }, admin: { name: 'Admin', role: 'admin', perms: { ...base, payroll: true, hours: true, request: true, expenses: true, bank: true, supplierPay: true } }, hours: { name: 'Marites', role: 'encoder', perms: { hours: true, request: true } } };
 for (const [id, u] of Object.entries(users)) {
   await need(await fetch(`${A}/identitytoolkit.googleapis.com/v1/projects/${P}/accounts`, { method: 'POST', headers: owner, body: JSON.stringify({ localId: id, email: `${id}@test.local`, password: 'test-only-123' }) }));
   docs['users/' + id] = { active: true, email: `${id}@test.local`, ...u };
@@ -43,6 +43,16 @@ docs['priceHistory/h3'] = { pid: 'p2', type: 'COST', old: 1, new: 2, src: 'Resto
 [['a1', 'e1', 'Arnel Bautista', 100000, -9], ['a2', 'e1', 'Arnel Bautista', 50000, -5], ['a3', 'e3', "Rico D'Salazar", 900000, -3]].forEach(([id, emp, name, amount, n]) => { docs['cashAdvances/' + id] = { emp, name, date: date(n), amount, left: amount, open: true, undone: false, note: '', askedBy: '', ...by, at: day(n) } });
 docs['cashDays/' + date(-1)] = { date: date(-1), expected: 1000000, count: 1000000, taken: 500000, ...by, at: day(-1) };
 docs['sales/cash1'] = { date: date(0), dr: '1', customer: 'Walk in', mode: 'Cash', total: 800000, paid: 800000, open: false, lines: [line(3, 2)], ...by, at: day(0) };
+
+// checking accounts: RCBC has a balance and a skipped number, Metrobank has none yet
+const m = date(0).slice(0, 7), prev = new Date(Date.parse(m + '-01') - 864e5).toISOString().slice(0, 7), later = date(20), net = { [m]: -1000000 }; net[later.slice(0, 7)] = (net[later.slice(0, 7)] || 0) - 300000;
+docs['meta/banks'] = { list: { rcbc: { start: 25000000, from: prev, last: '0001236', miss: { 1235: true }, net } }, by: 'boss' };
+const entry = { bank: 'rcbc', kind: 'check', open: true, void: false, pays: [], exp: '', who: 'Landlord', note: 'Rent', ...by, at: day(-1) };
+docs['bankEntries/rcbc_1234'] = { ...entry, no: '0001234', date: m + '-01', amt: -1000000 }; docs['bankEntries/rcbc_1236'] = { ...entry, no: '0001236', date: later, amt: -300000 };
+docs['bankEntries/cust1'] = { ...entry, bank: '', kind: 'customer', no: '778', from: 'BDO', who: 'Reyes Hardware', note: 'DR 90', date: date(-1), got: date(-1), amt: 50000, pays: [{ id: 'pc1', doc: 'ch3', amount: 50000 }] };
+docs['payments/pc1'] = { sale: 'ch3', customer: 'Reyes Hardware', amount: 50000, method: 'Check', ref: '778', check: 'cust1', date: date(-1), ...by, at: day(-1) };
+[['ch1', 'c0', 'Santos Construction', '10233', 3850000, 0, -20], ['ch2', 'c0', 'Santos Construction', '10261', 1475000, 0, -11], ['ch3', 'c1', 'Reyes Hardware', '90', 80000, 50000, -5]].forEach(([id, customerId, customer, dr, total, paid, n]) => { docs['sales/' + id] = { date: date(n), dr, customer, customerId, account: '', mode: 'Charge', total, paid, open: true, lines: [line(4, 1)], ...by, at: day(n) } });
+[['d1', '10482', 4480000, -18], ['d2', '10517', 2240000, -9]].forEach(([id, ref, total, n]) => { docs['restocks/' + id] = { date: date(n), ref, supplier: 'Calapan Steel', supplierId: 'v1', total, paid: 0, open: true, lines: [line(5, 1)], ...by, at: day(n) } });
 
 const writes = Object.entries(docs).map(([path, d]) => ({ update: { name: `${N}/${path}`, fields: fields(d) } }));
 for (let i = 0; i < writes.length; i += 400) await need(await fetch(`${B}:commit`, { method: 'POST', headers: owner, body: JSON.stringify({ writes: writes.slice(i, i + 400) }) }));
