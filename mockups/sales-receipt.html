@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delivery receipt mockup</title>
+<style>
+@page{size:8.5in 11in;margin:12mm}
+*{box-sizing:border-box}
+body{margin:0;background:#d9dade;color:#111;font:14px/1.4 Arial,Helvetica,sans-serif}
+.bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 20px;background:#fff;border-bottom:1px solid #bbb}
+.bar label{display:flex;gap:6px;align-items:center}
+.bar select,.bar button{font:inherit;padding:7px 10px;border:1px solid #888;border-radius:6px;background:#fff}
+.bar button{background:#222;color:#fff;cursor:pointer}
+#out{padding:24px;overflow-x:auto}
+.sheet{width:8.5in;min-height:11in;margin:0 auto;padding:12mm;background:#fff}
+
+/* the receipt */
+.rc{font-size:11.5pt;line-height:1.3}
+.rc header{text-align:center}
+.rc h1{margin:0;font:900 23pt/1.1 "Arial Black",Arial,Helvetica,sans-serif;font-stretch:condensed;letter-spacing:-.02em}
+.rc header p{margin:1mm 0 0;font-size:11.5pt}
+.no{display:flex;justify-content:space-between;align-items:baseline;margin:6mm 0 4mm}
+.no b{font-size:15pt}
+.no strong{font:700 20pt/1 "Courier New",monospace;color:#b3122b;white-space:nowrap}
+.ln{display:flex;gap:8mm;margin-bottom:2.2mm}
+.ln>div{display:flex;flex:1;gap:2mm;align-items:flex-end;min-width:0}
+.ln>.s{flex:0 0 58mm}
+.ln span{flex:none;font-size:10.5pt}
+.ln i{flex:1;min-width:0;font-style:normal;font-weight:700;border-bottom:1px solid #111;padding:0 1.5mm;overflow-wrap:anywhere}
+.rc table{width:100%;border-collapse:collapse;margin-top:4mm;table-layout:fixed}
+.rc th,.rc td{border:1px solid #111;padding:1.2mm 2mm;height:7.4mm;overflow-wrap:anywhere}
+.rc th{font-weight:400;font-size:10pt}
+.rc tr,.sig,.by{break-inside:avoid}
+.c{text-align:center}.n{text-align:right;font-variant-numeric:tabular-nums}
+.rc .tot td{font-weight:700;font-size:14pt}
+.end{break-inside:avoid}
+.sig{display:flex;gap:20mm;margin-top:8mm}
+.sig div{flex:1;font-size:10.5pt}
+.sig p{margin:11mm 0 0;border-top:1px solid #111}
+.by{margin:4mm 0 0;font-size:9pt;color:#333;display:flex;justify-content:space-between;gap:3mm}
+@media print{.bar{display:none}body{background:#fff}#out,.sheet{padding:0;margin:0;width:auto;min-height:0;overflow:visible}.rc *{print-color-adjust:exact}}
+</style>
+
+<div class="bar">
+  <label>Example <select id="ex"><option value="names">Long item names</option><option value="photo">Items from your photo</option><option value="cash">Your cash sale, no PO and no DR</option><option value="many">30 items, more than one page</option></select></label>
+  <button onclick="print()">Print test</button>
+</div>
+<div id="out"></div>
+
+<script>
+// Made up to show the layout: the long names, SI, PO, payment and Prepared by on every example except the cash sale
+const LONG=[
+ [12,'pcs','Black Iron Slip-on Flange 4 inches, Class 150, 8 Holes, Raised Face, with Bolts and Nuts',495],
+ [6,'pcs','Black Iron Elbow 4 inches x 90 Degrees, Schedule 40, Long Radius, Butt Weld',460],
+ [1,'pc','3/4 Marine Plywood Zambo',3330],
+ [1,'pc','Cast Iron Swing Check Valve 4 inches, Flanged End, PN16, Epoxy Coated, for Water Line',7200],
+ [150,'meters','THHN Stranded Copper Wire 3.5 sq. mm (#12), 600V, 90°C, Black',38.5],
+ [8,'pcs','Rubber Gasket 4 inches',150]];
+const DATA={
+ names:{dr:'2831',date:'12-23-2026',customer:'Zkon Construction',project:'RPC — Rasdasd',si:'10453',po:'PO-0872',mode:'Credit',by:'Ton Quinton',id:'sample-transaction-id',lines:LONG},
+ photo:{dr:'2830',date:'12-16-2026',customer:'Sanlahi',project:'OMGO',si:'10452',po:'PO-0871',mode:'Credit',by:'Ton Quinton',id:'sample-transaction-id',lines:[
+  [12,'pcs','BI Slip on Flange 4',495],[6,'pcs','BI Elbow 4x90',460],[1,'pc','BI Elbow 2 1/2x90',490],[1,'pc','BI Coupling 4x3',440],
+  [1,'pc','BI Coupling 3x2 1/2',175],[1,'pc','CI Check Valve 4',7200],[1,'pc','CI Check Valve 2 1/2',4625],[8,'pcs','Rubber Gasket 4"',150]]},
+ cash:{dr:'',date:'12-23-2026',customer:'Zkon Construction',project:'RPC — Rasdasd',si:'12312312312',po:'',mode:'Cash',by:'Ton Quinton',id:'21b5012f-274f-458c-a871-714d45e092a0',lines:[
+  [1,'pc','3/4 Marine Zambo',3330],[1,'pc','3/4 Marine China',1470]]}
+};
+DATA.many={...DATA.names,lines:Array(5).fill(LONG).flat()};
+// blank rows fill up to 15 lines; that leaves room on one short bond page for names that wrap
+const $=i=>document.getElementById(i),m=n=>n.toLocaleString('en-PH',{minimumFractionDigits:2}),ROWS=15;
+const f=(l,v,c='')=>`<div class="${c}"><span>${l}</span><i>${v}</i></div>`;
+const receipt=s=>`<article class="rc"><header><h1>E.B. SUZARA GENERAL MERCHANDISE</h1><p>Tawiran, Calapan City, Oriental Mindoro</p></header>
+<div class="no"><b>DELIVERY RECEIPT</b><strong>Nº ${s.dr||'________'}</strong></div>
+<div class="ln">${f('DELIVERED to:',s.customer)}${f('Date:',s.date,'s')}</div>
+<div class="ln">${f('PROJECT:',s.project)}${f('Payment:',s.mode,'s')}</div>
+<div class="ln">${f('SI No.:',s.si)}${s.po?f('PO No.:',s.po):''}</div>
+<table><colgroup><col style="width:16mm"><col style="width:19mm"><col><col style="width:27mm"><col style="width:32mm"></colgroup>
+<thead><tr><th>QTY<th>UNIT<th>ARTICLES<th>UNIT PRICE<th>AMOUNT</thead><tbody>
+${s.lines.map(([q,u,a,p])=>`<tr><td class="c">${q}<td class="c">${u}<td>${a}<td class="n">${m(p)}<td class="n">${m(q*p)}`).join('')}
+${'<tr><td><td><td><td><td>'.repeat(Math.max(0,ROWS-s.lines.length))}
+<tr class="tot"><td colspan="3" class="n">TOTAL<td colspan="2" class="n">₱${m(s.lines.reduce((t,[q,,,p])=>t+q*p,0))}</tbody></table>
+<div class="end"><div class="sig"><div>Checked By:<p></p></div><div>Received By:<p></p></div></div>
+<p class="by"><span>Prepared by: ${s.by}</span><span>Transaction ID: ${s.id}</span></p></div></article>`;
+const draw=()=>$('out').innerHTML=`<div class="sheet">${receipt(DATA[$('ex').value])}</div>`;
+if(DATA[location.hash.slice(1)])$('ex').value=location.hash.slice(1);
+$('ex').onchange=draw;draw();
+</script>
+</html>

@@ -226,12 +226,22 @@ async function confirmDelete(){
   closeM();toast('Sale deleted. Stock and totals were adjusted.');
 }
 
+function receiptHtml(s){ // delivery receipt on short bond, same layout as the store's paper receipt
+  const f=(label,v,c='')=>`<div class="${c}"><span>${label}</span><i>${esc(v||'')}</i></div>`,amt=c=>peso(c).replace('₱','');
+  return `<article class="dr"><h1>E.B. SUZARA GENERAL MERCHANDISE</h1><p class="ad">Tawiran, Calapan City, Oriental Mindoro</p>
+  <div class="drno"><b>DELIVERY RECEIPT</b><strong>Nº ${esc(s.dr||'________')}</strong></div>
+  <div class="ln">${f('DELIVERED to:',s.customer)}${f('Date:',(s.date||'').replace(/^(\d+)-(\d+)-(\d+)$/,'$2-$3-$1'),'s')}</div>
+  <div class="ln">${f('PROJECT:',s.account)}${f('Payment:',s.mode,'s')}</div>
+  <div class="ln">${f('SI No.:',s.si)}${s.po?f('PO No.:',s.po):''}</div>
+  <table><colgroup><col style="width:16mm"><col style="width:19mm"><col><col style="width:27mm"><col style="width:32mm"></colgroup>
+  <thead><tr><th>QTY<th>UNIT<th>ARTICLES<th>UNIT PRICE<th>AMOUNT</tr></thead><tbody>${s.lines.map(l=>`<tr><td class="c">${l.qty}<td class="c">${esc(P[l.pid]?.unit||'')}<td>${esc(l.name)}<td class="n">${amt(l.price)}<td class="n">${amt(l.qty*l.price)}</tr>`).join('')}${'<tr><td><td><td><td><td></tr>'.repeat(Math.max(0,15-s.lines.length))}
+  <tr class="tot"><td colspan="3" class="n">TOTAL<td colspan="2" class="n">${peso(s.total)}</tr></tbody></table>
+  <div class="fin"><div class="sig"><div>Checked By:<p></p></div><div>Received By:<p></p></div></div><p class="by"><span>Prepared by: ${esc(s.byName)}</span><span>Transaction ID: ${esc(s.id)}</span></p></div></article>`;
+}
 async function printDR(id){
   let s=D.find(x=>x.id===id); // on the Customers page D holds customers, so fetch the sale
   if(!s)try{const d=await fs.doc('sales/'+id).get();if(!d.exists)return uiAlert('Transaction not found.');s={id,...d.data()}}catch(e){return uiAlert('Unable to load transaction: '+e.message)}
-  $('#print').innerHTML=`<h2>EBS — Sales Receipt</h2><p>Transaction ID: <b>${esc(s.id)}</b><br>DR No: <b>${esc(s.dr||'—')}</b> &nbsp; Date: ${esc(s.date)}<br>Customer: ${esc(s.customer)} ${esc(s.account||'')}<br>PO: ${esc(s.po||'—')} &nbsp; SI: ${esc(s.si||'—')} &nbsp; Payment: ${s.mode}</p>
-  <table><tr><th>Item<th>Qty<th class="r">Price<th class="r">Total</tr>${s.lines.map(l=>`<tr><td>${esc(l.name)}<td>${l.qty}<td class="r">${peso(l.price)}<td class="r">${peso(l.qty*l.price)}</tr>`).join('')}</table>
-  <h3 style="text-align:right">Total ${peso(s.total)}</h3><p>Prepared by: ${esc(s.byName)}</p><p style="margin-top:50px">Received by: ____________________</p>`;
+  $('#print').innerHTML=receiptHtml(s);
   window.print();
 }
 
