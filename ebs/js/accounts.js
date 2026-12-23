@@ -44,5 +44,5 @@ async function expSales(){
   let rows=D;if(cur==='sales'&&hasOlder()&&LIMIT<200)try{rows=(await C('sales').orderBy('date','desc').limit(200).get()).docs.map(d=>({id:d.id,...d.data()})).filter(s=>!s.deleted)}catch(e){return uiAlert('Unable to load the sales to export: '+e.message)}
   csv([['Date','DR','PO','SI','Customer','Account','Mode','Total','Paid (Charge)','Neg-stock reason','By']].concat(rows.map(s=>[s.date,s.dr,s.po,s.si,s.customer,s.account,s.mode,pe(s.total),s.mode==='Charge'?pe(s.paid):'',s.negReason,s.byName])),'sales');
 }
-const expStock=()=>csv([['Item','SKU','Unit','Stock','We owe','Lent','Restock level','Avg cost','Price','Stock value','Status']].concat(ids().map(i=>{const p=P[i];return [p.name,p.sku,p.unit,stk(i),p.owe||0,p.lent||0,p.restock||0,pe(p.cost||0),pe(p.price||0),pe(owned(i)*(p.cost||0)),status(i)[1]]})),'stock');
+const expStock=()=>csv([['Item','SKU','Unit','Stock','We owe','Lent','Restock level','Avg cost','Price','Stock value','Status','Category','Buy unit','Qty per buy unit']].concat(ids().map(i=>{const p=P[i];return [p.name,p.sku,p.unit,stk(i),r3(p.owe),r3(p.lent),p.restock||0,pr(p.cost||0),pe(p.price||0),pe(owned(i)*(p.cost||0)),status(i)[1],p.category||'',p.pack||'',p.size||'']})),'stock');
 

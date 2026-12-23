@@ -17,7 +17,7 @@ function app({ sale = {}, field = {}, days = [], db = {}, online = true, server,
     toC: v => Math.round(parseFloat(v) * 100), pe: c => (c / 100).toFixed(2), peso: c => 'P' + c / 100, esc: String, can: () => true, shortDay: d => d, niceDate: d => d, soft() {}, toast() {}, send: async () => true,
     aud: (_, action, e, id, before, after, why) => writes.push([action, { before, after, why }]), uiAlert: m => { alerts.push(m) }, uiConfirm: async () => true };
   env.me = { uid: 'u', name: 'U' };
-  const api = new Function(...Object.keys(env), read('sales.js') + ';drawRows=()=>{};return{receiptHtml,editSale,saveSaleEdit,dropRow,deleteSale,confirmDelete,lastFirst,editCashDays,rows:()=>R,fields:()=>$("#md").innerHTML}')(...Object.values(env));
+  const api = new Function(...Object.keys(env), read('units.js') + read('sales.js') + ';drawRows=()=>{};return{receiptHtml,editSale,saveSaleEdit,dropRow,deleteSale,confirmDelete,lastFirst,editCashDays,rows:()=>R,fields:()=>$("#md").innerHTML}')(...Object.values(env));
   return { api, writes, alerts, box, el, get: p => writes.filter(w => w[0] === p).map(w => w[1]) };
 }
 const form = { es_date: '2026-12-23', es_customer: 'Zkon', es_mode: 'Cash', es_dr: '1', es_why: 'typo' };

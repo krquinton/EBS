@@ -4,7 +4,7 @@ import assert from 'assert/strict';
 import { readFileSync } from 'fs';
 const read = f => readFileSync(new URL('../ebs/js/' + f, import.meta.url), 'utf8');
 const expected = JSON.parse(readFileSync(new URL('post.expected.json', import.meta.url)));
-const POST = read('post.js');
+const POST = read('units.js') + read('post.js'), ROWS = read('sales.js').match(/const packOf=[\s\S]*?const rowErr=.*/)[0]; // the restock form shares the rows of the sale form
 
 function setup({ field = {}, R = [], D = [], prompts = [] } = {}) {
   const P = { a: { name: 'Nail', stock: 10, cost: 6000, base: 6500, price: 8500 }, b: { name: 'Bar', stock: 2, cost: 15000, price: 18000 } };
@@ -27,7 +27,7 @@ const cases = {
   price: [{}, 'products.js', `return send(buildPrice('a',9000,'Supplier').bt)`],
   borrowIn: borrow('in'), borrowOut: borrow('out'), returnIn: settle('in', 'item'), returnOut: settle('out', 'item'), payIn: settle('in', 'pay'), payOut: settle('out', 'pay')
 };
-for (const [name, [opt, file, code]] of Object.entries(cases)) assert.deepEqual(await setup(opt).run(POST + ';' + read(file), code), expected[name], name);
+for (const [name, [opt, file, code]] of Object.entries(cases)) assert.deepEqual(await setup(opt).run(POST + ';' + (file === 'restock.js' ? ROWS : '') + read(file), code), expected[name], name);
 
 // the values the phone relies on, straight from the builders
 const direct = (code, opt) => { const s = setup(opt); return { r: new Function(...Object.keys(s.env), POST + ';return ' + code)(...Object.values(s.env)), writes: s.writes } };

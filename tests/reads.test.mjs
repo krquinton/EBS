@@ -25,7 +25,7 @@ online = true; assert.equal((await ask())[1], 'default'); assert.equal(store['da
 const all = [...Array(120)].map((_, i) => ({ pid: 'p', type: 'SALE', qty: i % 5 ? -1 : 3, n: i })), stock = 40, asked = [];
 const query = from => ({ where() { return this }, orderBy() { return this }, limit(n) { this.n = n; return this }, startAfter: d => ({ ...query(d.i + 1), n: 50 }), async get() { asked.push(this.n); return { docs: all.slice(from, from + this.n).map((m, i) => ({ i: from + i, data: () => ({ ...m }) })) } } });
 const h = { id: 'p', rows: [], last: null, more: false };
-const load = new Function('C', 'stk', read('products.js') + ';loadRefs=async()=>{};return loadMoves')(() => query(0), () => stock);
+const load = new Function('C', 'stk', read('units.js') + read('products.js') + ';loadRefs=async()=>{};return loadMoves')(() => query(0), () => stock);
 await load(h); assert.equal(h.rows.length, 50); assert.equal(h.more, true); assert.equal(h.rows[0].bal, 40);
 await load(h); await load(h); assert.equal(h.rows.length, 120); assert.equal(h.more, false); assert.deepEqual(asked, [50, 50, 50]);
 h.rows.forEach((m, i) => { assert.equal(m.n, i); if (i) assert.equal(m.bal, h.rows[i - 1].bal - h.rows[i - 1].qty) });

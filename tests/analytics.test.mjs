@@ -12,7 +12,7 @@ const C = n => ({ where: (f, op, x) => ({ get: async () => {
   const hit = Object.entries(db[n]).filter(([id, d]) => { const v = f === '__id' ? id : val(d[f]); return op === 'in' ? x.includes(v) : op === '==' ? v === x : v >= val(x) }); reads += hit.length;
   return hit.map(([id, d]) => ({ id, data: () => ({ ...d }) })) } }) });
 const env = { C, firebase: { firestore: { FieldPath: { documentId: () => '__id' } } }, localStorage: {} };
-const { anlSync, anlCalc, anlTotals, anlEmpty, anlTop, anlMinOf, anlLow, anlFloor, anlPct, anlMarkup } = new Function(...Object.keys(env), helpers + prices + src('analytics-data.js') + ';return {anlSync,anlCalc,anlTotals,anlEmpty,anlTop,anlMinOf,anlLow,anlFloor,anlPct,anlMarkup}')(...Object.values(env));
+const { anlSync, anlCalc, anlTotals, anlEmpty, anlTop, anlMinOf, anlLow, anlFloor, anlPct, anlMarkup } = new Function(...Object.keys(env), src('units.js') + helpers + prices + src('analytics-data.js') + ';return {anlSync,anlCalc,anlTotals,anlEmpty,anlTop,anlMinOf,anlLow,anlFloor,anlPct,anlMarkup}')(...Object.values(env));
 
 const at = s => { const ms = Date.parse(s + '+08:00'); return { toMillis: () => ms } }, now = Date.parse('2026-12-22T14:40:00+08:00');
 const line = (pid, qty, price, cost) => ({ pid, name: pid, qty, price, cost });

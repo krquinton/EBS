@@ -13,7 +13,7 @@ async function reconcile(){
   if(!navigator.onLine)return uiAlert('This needs an internet connection.');
   if(!await uiConfirm('This reads the entire stock ledger and uses many Firestore reads. Continue?'))return;
   try{
-    const s=await C('movements').get({source:'server'}),sum={};s.forEach(d=>{const m=d.data();sum[m.pid]=(sum[m.pid]||0)+m.qty});
+    const s=await C('movements').get({source:'server'}),sum={};s.forEach(d=>{const m=d.data();sum[m.pid]=r3((sum[m.pid]||0)+m.qty)});
     const bad=ids().filter(i=>(sum[i]||0)!==stk(i));if(!bad.length)return uiAlert('All stock matches the ledger.');
     if(!await uiConfirm(bad.map(i=>`${P[i].name}: stock ${stk(i)}, ledger ${sum[i]||0}`).join('\n')+'\n\nSet stock to match the ledger?'))return;
     const bt=fs.batch();bad.forEach(i=>{bt.update(fs.doc('products/'+i),{upAt:TS,stock:sum[i]||0});aud(bt,'RECONCILE','products',i,{stock:stk(i)},{stock:sum[i]||0},'Ledger reconcile')});send(bt,'Stock reconciled.');
@@ -27,7 +27,7 @@ function reenter(id){
   const p=JSON.parse(D.find(x=>x.id===id).payload),ok=p.lines.filter(l=>P[l.pid]);if(ok.length<p.lines.length)uiAlert('Some products no longer exist and will be excluded.');
   openM('s');const m={s_date:'date',s_cust:'customer',s_acc:'account',s_mode:'mode',s_dr:'dr',s_po:'po',s_si:'si',s_notes:'notes'};
   Object.keys(m).forEach(k=>$('#'+k).value=p[m[k]]||'');
-  R=blank(Math.max(10,ok.length)).map((r,i)=>ok[i]?{pid:ok[i].pid,qty:ok[i].qty,price:pe(ok[i].price),np:''}:r);drawRows();
+  R=blank(Math.max(10,ok.length)).map((r,i)=>ok[i]?rowOf(ok[i]):r);drawRows();
 }
 async function resolveC(id){
   const a=await uiPrompt('Resolution (e.g. "Re-entered as new sale", "Rejected"): ');if(!a)return;const r=await uiPrompt('Reason (required):');if(!r)return;
@@ -41,7 +41,7 @@ function toggleU(u,v){const bt=fs.batch();bt.update(fs.doc('users/'+u),{active:v
 
 /* ---------- product CSV template + import ---------- */
 let IMP=[],IMPFN='';
-const expTpl=()=>csv([['Name','SKU','Unit','Opening Stock','Cost','Price','Restock Level'],['Sample: Hammer 16oz (delete this row)','HM-16','pc',24,150,225,5]],'product-template');
+const expTpl=()=>csv([['Name','Category','SKU','Unit','Opening Stock','Cost','Price','Restock Level','Convert?','Buy Unit','Qty per Buy Unit'],['Sample: Hammer 16oz (delete this row)','Hand Tools','HM-16','pc',24,150,225,5,'No','',''],['Sample: Common nail 3in (delete this row)','Nails','CWN-3','kg',75,52,78,25,'Yes','box',25]],'product-template');
 function csvParse(t){
   t=t.replace(/^\ufeff/,'');const rows=[];let r=[],c='',q=false;
   for(let i=0;i<t.length;i++){const ch=t[i];
@@ -54,22 +54,27 @@ function csvParse(t){
   return rows.filter(x=>x.some(v=>v.trim()!==''));
 }
 function impFile(inp){const f=inp.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{inp.value='';prepImport(csvParse(String(fr.result)),f.name)};fr.readAsText(f)}
+const num=v=>{v=String(v??'').replace(/[₱,\s]/g,'');return v===''?0:Number(v)};
 function prepImport(rows,fn){
-  const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,''),al={name:'name',item:'name',itemname:'name',sku:'sku',code:'sku',productcode:'sku',unit:'unit',uom:'unit',openingstock:'stock',stock:'stock',cost:'cost',basecost:'cost',baseprice:'cost',price:'price',sellingprice:'price',restocklevel:'level',level:'level',reorderlevel:'level'};
+  const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,''),al={name:'name',item:'name',itemname:'name',sku:'sku',code:'sku',productcode:'sku',unit:'unit',uom:'unit',openingstock:'stock',stock:'stock',cost:'cost',basecost:'cost',baseprice:'cost',price:'price',sellingprice:'price',restocklevel:'level',level:'level',reorderlevel:'level',category:'category',convert:'convert',buyunit:'pack',qtyperbuyunit:'size',status:'status'};
   if(!rows.length)return uiAlert('The file is empty.');
   const h=rows[0].map(x=>al[norm(x)]||'');if(!h.includes('name'))return uiAlert('Missing "Name" column. Download and use the template.');
   if(rows.length<2)return uiAlert('No data rows found.');
   const skus=new Set(Object.values(P).map(p=>(p.sku||'').toLowerCase()).filter(Boolean)),names=new Set(Object.values(P).map(p=>p.name.toLowerCase())),sS=new Set(),sN=new Set();
-  const num=v=>{v=String(v??'').replace(/[₱,\s]/g,'');return v===''?0:Number(v)};
   IMP=rows.slice(1).map((r,i)=>{
     const o={line:i+2};h.forEach((k,j)=>{if(k)o[k]=(r[j]??'').trim()});
-    o.name=o.name||'';o.sku=o.sku||'';o.unit=o.unit||'pc';o.stock=num(o.stock);o.cost=num(o.cost);o.price=num(o.price);o.level=num(o.level);
+    o.name=o.name||'';o.sku=o.sku||'';o.unit=o.unit||'pc';o.category=o.category||'';const conv=o.convert?!/^(no|n|hindi)$/i.test(o.convert):!!o.pack;o.pack=conv?o.pack||'':'';o.stock=num(o.stock);o.cost=num(o.cost);o.price=num(o.price);o.level=num(o.level);
     const nl=o.name.toLowerCase(),sl=o.sku.toLowerCase();
-    o.err=!o.name?'Name is required':[o.stock,o.level].some(v=>!Number.isInteger(v)||v<0)?'Stock/Level must be a whole number ≥ 0':[o.cost,o.price].some(v=>!isFinite(v)||v<0)?'Invalid cost/price':sl&&(skus.has(sl)||sS.has(sl))?'Duplicate SKU':(names.has(nl)||sN.has(nl))?'Duplicate name':'';
+    const bad=conv?!o.pack?'Convert is Yes, but Buy Unit is missing':packErr(o.unit,o.pack,num(o.size)||''):'';
+    o.err=!o.name?'Name is required':o.status&&o.status.toUpperCase()!=='OK'?'Not finished: '+o.status:[o.stock,o.level].some(v=>isNaN(qtyOf(v,o.unit)))?(decOk(o.unit)?'Stock/Level must be 0 or more, up to 3 decimals':'Stock/Level must be a whole number ≥ 0'):bad?bad:[o.cost,o.price].some(v=>!isFinite(v)||v<0)?'Invalid cost/price':sl&&(skus.has(sl)||sS.has(sl))?'Duplicate SKU':(names.has(nl)||sN.has(nl))?'Duplicate name':'';
     if(!o.err){if(sl)sS.add(sl);sN.add(nl)}return o});
-  IMPFN=fn;K='i';const bad=IMP.filter(x=>x.err).length,ok=IMP.length-bad;
-  $('#md').innerHTML=`<div class="mbox">${mh('Import products')}<p>${esc(fn)} · <b>${ok}</b> valid, <b style="color:var(--r)">${bad}</b> with errors (will be skipped)${IMP.length>500?' · showing the first 500 rows only':''}</p>
-  <div class="w" style="max-height:55vh;overflow:auto"><table><thead><tr><th>Row<th>Name<th>SKU<th>Unit<th class="r">Stock<th class="r">Cost<th class="r">Price<th class="r">Level<th>Status</tr></thead><tbody>${IMP.slice(0,500).map(x=>`<tr><td>${x.line}<td>${esc(x.name)}<td>${esc(x.sku)}<td>${esc(x.unit)}<td class="r">${isNaN(x.stock)?'?':x.stock}<td class="r">${isNaN(x.cost)?'?':x.cost.toFixed(2)}<td class="r">${isNaN(x.price)?'?':x.price.toFixed(2)}<td class="r">${isNaN(x.level)?'?':x.level}<td>${x.err?`<span class="tag no">${x.err}</span>`:'<span class="tag ok">OK</span>'}</tr>`).join('')}</tbody></table></div>
+  IMPFN=fn;K='i';const bad=IMP.filter(x=>x.err).length,ok=IMP.length-bad,good=IMP.filter(x=>!x.err),by={},none=k=>good.filter(x=>!x[k]).length;good.forEach(x=>by[x.category||'No category']=(by[x.category||'No category']||0)+1);
+  const worth=good.reduce((n,x)=>n+lineAmt(x.stock,toR(x.cost)),0);
+  $('#md').innerHTML=`<div class="mbox">${mh('Import products')}<p>${esc(fn)} · <b>${ok}</b> valid, <b style="color:var(--r)">${bad}</b> with errors (will be skipped)${IMP.length>500?' · showing the first 500 rows only, errors first':''}</p>
+  <div class="summary-grid"><div class="summary-box"><span>Total stock value</span><b>${peso(worth)}</b></div><div class="summary-box"><span>With stock</span><b>${good.filter(x=>x.stock>0).length}</b></div><div class="summary-box"><span>Bought by box or roll</span><b>${good.filter(x=>x.pack).length}</b></div></div>
+  <details><summary>${Object.keys(by).length} categories</summary><p>${Object.keys(by).sort().map(c=>`${esc(c)}: <b>${by[c]}</b>`).join('<br>')}</p></details>
+  ${none('cost')||none('price')?`<p class="tag lo">${none('cost')} without cost, ${none('price')} without price. They will be imported at ₱0.</p>`:''}
+  <div class="w" style="max-height:55vh;overflow:auto"><table><thead><tr><th>Row<th>Name<th>Category<th>SKU<th>Unit<th>Buy unit<th class="r">Stock<th class="r">Cost<th class="r">Price<th class="r">Level<th>Status</tr></thead><tbody>${[...IMP.filter(x=>x.err),...good].slice(0,500).map(x=>`<tr><td>${x.line}<td>${esc(x.name)}<td>${esc(x.category)}<td>${esc(x.sku)}<td>${esc(x.unit)}<td>${x.pack?`${esc(x.pack)} = ${esc(x.size)} ${esc(x.unit)}`:''}<td class="r">${isNaN(x.stock)?'?':x.stock}<td class="r">${isNaN(x.cost)?'?':rate(toR(x.cost))}<td class="r">${isNaN(x.price)?'?':peso(toC(x.price))}<td class="r">${isNaN(x.level)?'?':x.level}<td>${x.err?`<span class="tag no">${esc(x.err)}</span>`:'<span class="tag ok">OK</span>'}</tr>`).join('')}</tbody></table></div>
   <p><button onclick="closeM()">Cancel</button> <button class="p" id="ib" ${ok?'':'disabled'} onclick="doImport()">Import ${ok} product</button></p></div>`;
   $('#md').classList.add('on');
 }
@@ -80,8 +85,8 @@ async function doImport(){
     for(let i=0;i<ok.length;i+=100){
       const ch=ok.slice(i,i+100),bt=fs.batch();
       ch.forEach(x=>{
-        const r=nid('products'),cost=toC(x.cost),price=toC(x.price);
-        bt.set(r,{name:x.name,sku:x.sku,unit:x.unit,restock:x.level,price,cost,stock:x.stock,active:true,by:me.uid,at:TS,upAt:TS});
+        const r=nid('products'),cost=toR(x.cost),price=toC(x.price);
+        bt.set(r,{name:x.name,sku:x.sku,unit:x.unit,...(x.category?{category:x.category}:{}),...(x.pack?{pack:x.pack,size:num(x.size)}:{}),restock:x.level,price,cost,stock:x.stock,active:true,by:me.uid,at:TS,upAt:TS});
         if(cost>0)bt.set(nid('priceHistory'),{pid:r.id,type:'COST',old:0,new:cost,src:'Import',by:me.uid,byName:me.name,at:TS});
         if(price>0)bt.set(nid('priceHistory'),{pid:r.id,type:'SELLING',old:0,new:price,src:'Import',by:me.uid,byName:me.name,at:TS});
         if(x.stock>0)bt.set(nid('movements'),{pid:r.id,qty:x.stock,type:'OPENING',ref:r.id,date,by:me.uid,byName:me.name,cost,at:TS});

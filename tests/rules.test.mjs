@@ -1,6 +1,6 @@
 // Run from the repo root: firebase emulators:exec --only firestore --project demo-ebs "node tests/rules.test.mjs"
 import { readFileSync } from 'fs';
-const P = 'demo-ebs', N = `projects/${P}/databases/(default)/documents`, B = `http://127.0.0.1:8787/v1/${N}`;
+const P = 'demo-ebs', N = `projects/${P}/databases/(default)/documents`, B = `http://127.0.0.1:${process.env.FS_PORT || 8787}/v1/${N}`;
 const core = readFileSync(new URL('../ebs/js/core.js', import.meta.url), 'utf8');
 const { PERMS, defaultPerms } = new Function(core.slice(core.indexOf('const PERMS='), core.indexOf('const can=')) + 'return {PERMS,defaultPerms}')();
 const keys = PERMS.map(p => p[0]);
@@ -8,7 +8,7 @@ const keys = PERMS.map(p => p[0]);
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const token = u => u === 'root' ? 'owner' : `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: u, user_id: u, iss: `https://securetoken.google.com/${P}`, aud: P, iat: 1, exp: 9999999999 })}.`;
 const head = u => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + token(u) });
-const enc = v => typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: v } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : typeof v === 'object' ? { mapValue: { fields: fields(v) } } : { stringValue: v };
+const enc = v => typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? (Number.isInteger(v) ? { integerValue: v } : { doubleValue: v }) : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : typeof v === 'object' ? { mapValue: { fields: fields(v) } } : { stringValue: v };
 const fields = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enc(v)]));
 const commit = async (u, writes) => (await fetch(`${B}:commit`, { method: 'POST', headers: head(u), body: JSON.stringify({ writes }) })).status;
 const set = (path, data) => ({ update: { name: `${N}/${path}`, fields: fields(data) } });
@@ -56,6 +56,7 @@ const ops = {
   'read store minimum': [u => list(u, 'meta/pricing'), 'analytics'], 'set store minimum': [u => commit(u, [set('meta/pricing', { minUp: 12, by: u })]), 'price'],
   'store minimum too high': [u => commit(u, [set('meta/pricing', { minUp: 1001, by: u })])], 'store minimum below zero': [u => commit(u, [set('meta/pricing', { minUp: -1, by: u })])], 'store minimum as text': [u => commit(u, [set('meta/pricing', { minUp: '12', by: u })])],
   'store minimum under another name': [u => commit(u, [set('meta/pricing', { minUp: 12, by: 'x' })])], 'set item minimum': [up('products/p', { minUp: '*' }), 'price'],
+  'category': [up('products/p', { category: '~' }), 'products'], 'pack': [u => commit(u, [upd('products/p', { pack: 'box' + ++seq, size: 12.5 })]), 'products'],
   'special order tag': [up('products/p', { special: '~' }), 'products'],
   'change price': [up('products/p', { price: '*' }), 'price', 'reverse'], 'change cost': [up('products/p', { cost: '*' }), 'cost', 'restock', 'reverse'],
   'restock base price': [up('products/p', { stock: '*', cost: '*', base: '*' }), 'restock', 'reverse'], 'price updated chip': [up('products/p', { price: '*', priceWas: '*', priceAt: '~' }), 'price', 'reverse'],
@@ -193,6 +194,12 @@ const team = [...Array(40).keys()]; await commit('root', [set('timesheets/big', 
 check('payroll of 40', await commit('admin', [set('payrolls/big', { week: 'big', undone: false, by: 'admin' }), upd('timesheets/big', { open: false }), exp('expenses/big', { by: 'admin' }), set('auditLogs/big', { by: 'admin' }), ...team.flatMap(i => [upd('employees/b' + i, { saving: true }), upd('employeePay/b' + i, { ipon: 5, saves: true }), upd('cashAdvances/b' + i, { left: 0, open: false }), set('savings/b' + i, { amount: 5, by: 'admin' })])]), true);
 check('undo a payroll once', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'x' }), upd('timesheets/big', { open: true, final: false })]), true); check('undo a payroll twice', await commit('admin', [upd('payrolls/big', { undone: true, undoneWhy: 'y' })]), false);
 // biggest batches the app sends: a 100-product import and a 60-line sale
+for (const [name, d, ok] of [['size 0', { pack: 'box', size: 0 }], ['size as text', { pack: 'box', size: '25' }], ['blank pack', { pack: '', size: 25 }], ['size without pack', { size: 25 }], ['pack without size', { pack: 'box' }], ['pack and size', { pack: 'box', size: 25 }, true]]) {
+  check('add product: ' + name, await commit('inventory', [set('products/k' + ++seq, { name: 'n', price: 1, cost: 13.2, stock: 2.5, ...d })]), ok);
+  await commit('root', [set('products/plain', { name: 'n', price: 1, cost: 1, stock: 0 })]); check('edit product: ' + name, await commit('inventory', [upd('products/plain', d)]), ok);
+}
+await commit('root', [set('products/boxed', { name: 'n', price: 1, cost: 1, stock: 5, pack: 'box', size: 25 })]);
+check('sell part of a kilo', await commit('encoder', [upd('products/boxed', { stock: 4.5 })]), true); check('remove only the size', await commit('inventory', [{ ...upd('products/boxed', {}), updateMask: { fieldPaths: ['size'] } }]), false); check('remove pack and size', await commit('inventory', [{ ...upd('products/boxed', {}), updateMask: { fieldPaths: ['pack', 'size'] } }]), true);
 check('100-product import', await commit('inventory', Array.from({ length: 100 }, (_, i) => [set(`products/i${i}`, { name: 'n', price: 1, cost: 1, stock: 1 }), set(`priceHistory/a${i}`, { by: 'inventory' }), set(`priceHistory/b${i}`, { by: 'inventory' }), set(`movements/i${i}`, { type: 'OPENING', qty: 1, by: 'inventory' })]).flat()), true);
 check('60-line sale', await commit('admin', [set('sales/big', { total: 1, lines: [1], by: 'admin' }), ...Array.from({ length: 60 }, (_, i) => [set(`movements/s${i}`, { type: 'SALE', qty: -1, by: 'admin' }), upd(`products/i${i}`, { stock: 0 })]).flat()]), true);
 // Settings > Delete data: superadmin only

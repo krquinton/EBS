@@ -67,7 +67,7 @@ function supplierView(s){
 function deliveryView(r,actions=payActions(r),from=''){
   const row=(a,b)=>`<tr><th colspan="3" class="r">${a}<th class="r">${peso(b)}</tr>`;
   return trailHead(r.ref?'Invoice '+r.ref:'Delivery',[from,niceDate(r.date),r.due&&'due '+niceDate(r.due),r.byName&&'received by '+r.byName,r.notes].filter(Boolean).join(', '),actions)+`<p>${payStatus(r)}</p>
-  <div class="card w"><table><thead><tr><th>Item<th class="r">Quantity<th class="r">Unit cost<th class="r">Line total</tr></thead><tbody>${(r.lines||[]).map(l=>`<tr><td>${esc(l.name||P[l.pid]?.name||'Item')}<td class="r">${l.qty||0}<td class="r">${peso(l.cost||0)}<td class="r">${peso((l.qty||0)*(l.cost||0))}</tr>`).join('')||'<tr><td colspan="4" class="empty">No item details found.</td></tr>'}</tbody><tfoot>${r.other?row('Other charges',r.other):''}${r.delivery?row('Delivery',r.delivery):''}${row('Total',r.total||0)}${r.open===undefined?'':row('Paid, with tax withheld',r.paid||0)+row('Balance',isUnpaid(r)?saleBalance(r):0)}</tfoot></table></div>`;
+  <div class="card w"><table><thead><tr><th>Item<th class="r">Quantity<th class="r">Unit cost<th class="r">Line total</tr></thead><tbody>${(r.lines||[]).map(l=>`<tr><td>${esc(l.name||P[l.pid]?.name||'Item')}${qtyCells(l,l.cost)}</tr>`).join('')||'<tr><td colspan="4" class="empty">No item details found.</td></tr>'}</tbody><tfoot>${r.other?row('Other charges',r.other):''}${r.delivery?row('Delivery',r.delivery):''}${row('Total',r.total||0)}${r.open===undefined?'':row('Paid, with tax withheld',r.paid||0)+row('Balance',isUnpaid(r)?saleBalance(r):0)}</tfoot></table></div>`;
 }
 
 /* ---------- supplier records ---------- */

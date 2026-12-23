@@ -2,7 +2,7 @@
 import assert from 'assert/strict';
 import { readFileSync } from 'fs';
 import { createHash } from 'crypto';
-const src = readFileSync(new URL('../ebs/m/logic.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../ebs/js/units.js', import.meta.url), 'utf8') + readFileSync(new URL('../ebs/m/logic.js', import.meta.url), 'utf8');
 const { money, newDraft, draftTotal, checkDraft, search, balances, mergeUpdates, unread, checkReturn, addDays } = new Function(src + ';return{money,newDraft,draftTotal,checkDraft,search,balances,mergeUpdates,unread,checkReturn,addDays}')();
 
 assert.equal(money('1,250'), 125000); assert.equal(money(' 1 250.50 '), 125050); assert.equal(money(''), 0); assert.equal(money(undefined), 0);
@@ -47,3 +47,11 @@ const page = readFileSync(new URL('../ebs/m/index.html', import.meta.url), 'utf8
 for (const [, f] of page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webmanifest|png))"/g)) assert.ok(files.includes(f), f + ' is not in FILES, so it will not open offline');
 assert.equal(sw.match(/const VERSION='(.*?)'/)[1], hash.digest('hex').slice(0, 12), 'Set VERSION in ebs/m/sw.js to the expected value');
 console.log('mobile checks passed');
+{ // kilos, boxes and choosing between them
+  const { asLine, lineTotal, count } = new Function(src + ';return{asLine,lineTotal,count}')(), pk = { u: 'box', size: 25 }, nail = { pid: 'p', name: 'Nail', unit: 'kg', pk };
+  assert.equal(count({ ...nail, u: 'unit', qty: '2.5' }), 2.5); assert.equal(count({ unit: 'pc', qty: '2.5' }), 0); assert.equal(lineTotal({ ...nail, u: 'pack', qty: '2', price: '1,300' }), 260000);
+  assert.deepEqual(asLine({ ...nail, u: 'pack', qty: '2', price: '1,300' }), { qty: 50, each: 5200, pk: { u: 'box', q: 2, size: 25 } }); assert.equal(asLine({ qty: 1, price: '0.132' }).each, 13.2);
+  const r = l => checkDraft({ ...stockIn, lines: [{ ...nail, qty: '1', price: '1300', ...l }] }, plenty).lines; assert.match(r({ u: '' }), /box o kg/); assert.equal(r({ u: 'pack' }), undefined);
+  assert.ok(checkDraft({ ...lend, lines: [{ ...nail, pk: null, u: 'unit', qty: '4.5' }] }, () => 4).lines); assert.equal(checkReturn({ dir: 'out', left: 2.5, stock: 0, unit: 'kg' }, 2.5), ''); assert.ok(checkReturn({ dir: 'out', left: 2.5, stock: 0, unit: 'pc' }, 1.5)); assert.ok(checkReturn({ dir: 'out', left: .5, stock: 0, unit: 'kg' }, 1));
+  assert.equal(balances([{ qty: -.1 }, { qty: -.2 }], .7)[1].bal, .8);
+}

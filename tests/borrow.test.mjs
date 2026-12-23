@@ -1,7 +1,7 @@
 // Run from the repo root: node tests/borrow.test.mjs
 import assert from 'assert';
 import { readFileSync } from 'fs';
-const src = readFileSync(new URL('../ebs/js/post.js', import.meta.url), 'utf8') + ';' + readFileSync(new URL('../ebs/js/borrow.js', import.meta.url), 'utf8'), core = readFileSync(new URL('../ebs/js/core.js', import.meta.url), 'utf8');
+const units = readFileSync(new URL('../ebs/js/units.js', import.meta.url), 'utf8'), src = units + readFileSync(new URL('../ebs/js/post.js', import.meta.url), 'utf8') + ';' + readFileSync(new URL('../ebs/js/borrow.js', import.meta.url), 'utf8'), core = readFileSync(new URL('../ebs/js/core.js', import.meta.url), 'utf8');
 
 // Runs a real save function with a fake Firestore batch and applies nothing: the checks look at what would be written.
 async function run(call, { field = {}, D = [], R = [], stock = 10, cost = 100, more = {} } = {}) {
@@ -45,5 +45,5 @@ r = await settle('in', 'item', 4, 0, { more: { owe: 10, oweAt: 9000 } }); assert
 const w = {}; new Function('fs', 'inc', 'TS', src + `;reopenLent({update:(r,d)=>w[r]=d},{borrow:'b',lines:[{pid:'p',qty:4}]})`.replace('w[r]', 'fs.w[r]'))({ doc: p => p, w }, n => n, 0);
 assert.deepEqual(w, { 'borrows/b': { 'paid.p': -4, open: true }, 'products/p': { upAt: 0, lent: 4 } });
 // low stock looks at what is ours; stock value also counts what we lent
-const [ours, owned] = new Function('P', core.match(/const stk=[\s\S]*?const owned=.*/)[0] + '\nreturn [ours,owned]')({ p: { stock: 12, owe: 10, lent: 3 } }); assert.equal(ours('p'), 2); assert.equal(owned('p'), 5);
+const [ours, owned] = new Function('P', units + core.match(/const stk=[\s\S]*?const owned=.*/)[0] + '\nreturn [ours,owned]')({ p: { stock: 12, owe: 10, lent: 3 } }); assert.equal(ours('p'), 2); assert.equal(owned('p'), 5);
 console.log('borrow checks passed');

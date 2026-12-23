@@ -1,7 +1,7 @@
 // Run from the repo root: node tests/adjust.test.mjs
 import assert from 'assert';
 import { readFileSync } from 'fs';
-const src = readFileSync(new URL('../ebs/js/products.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../ebs/js/units.js', import.meta.url), 'utf8') + readFileSync(new URL('../ebs/js/products.js', import.meta.url), 'utf8');
 
 // Saves a count through the real saveAdjust with a fake Firestore batch. sellDuring changes stock while the confirm dialog is open.
 async function adjust({ stock, seen = stock, count, role = 'admin', sellDuring = 0 }) {

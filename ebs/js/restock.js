@@ -7,13 +7,15 @@ function restForm(){
 }
 async function postRest(){
   const g=i=>$('#'+i).value.trim(),date=g('r_date')||today();
-  const lines=R.filter(r=>r.pid).map(r=>({pid:r.pid,name:P[r.pid].name,qty:parseInt(r.qty),cost:toC(r.price),np:r.np&&toC(r.np)!==P[r.pid].price?toC(r.np):null}));
+  const pick=R.find(r=>r.pid&&packOf(r)&&!r.u);if(pick)return uiAlert(`Choose ${packOf(pick).u} or ${P[pick.pid].unit} for ${P[pick.pid].name}.`);
+  const bad=rowErr();if(bad)return uiAlert(bad);
+  const lines=R.filter(r=>r.pid).map(r=>{const{qty,each,pk}=rowLine(r);return{pid:r.pid,name:P[r.pid].name,qty,cost:each,...(pk?{pk}:{}),np:r.np&&toC(r.np)!==P[r.pid].price?toC(r.np):null}});
   if(!lines.length||lines.some(l=>!(l.qty>0)||!(l.cost>=0)||(l.np!==null&&!(l.np>=0))))return uiAlert('Check items, quantity, and cost.');
   if(new Set(lines.map(l=>l.pid)).size!==lines.length)return uiAlert('Duplicate item detected. Combine quantities into one line.');
   const s=supplierCache.find(x=>x.id===g('r_sup')),payNow=!!$('#r_paid')?.checked;if(!s)return uiAlert('Select a supplier.');
-  const other=toC(g('r_other')),del=toC(g('r_del')),charges=other+del,sub=lines.reduce((a,l)=>a+l.qty*l.cost,0),total=sub+charges;
+  const other=toC(g('r_other')),del=toC(g('r_del')),charges=other+del,sub=lines.reduce((a,l)=>a+lineAmt(l.qty,l.cost),0),odd=lines.filter(l=>costOdd(l.cost,basePrice(P[l.pid]))),total=sub+charges;
   if(!(charges>=0))return uiAlert('Invalid charges.');
-  if(!await uiConfirm(`Post restock for ${peso(total)}?`))return;
+  if(!await uiConfirm(`Post restock for ${peso(total)}?${odd.map(l=>`\n${l.name}: ${rate(l.cost)} per ${P[l.pid].unit||'pc'}, but the last cost was ${rate(basePrice(P[l.pid]))}.`).join('')}`))return;
   try{const d=await fs.doc('suppliers/'+s.id).get();if(d.exists)Object.assign(s,d.data())}catch(_){} // 1 read: the saved list can be a day old, and this needs the last restock date and tax settings
   const {bt,meta,rec}=buildRestock({date,supplier:s,due:g('r_due'),ref:g('r_ref'),notes:g('r_notes'),other,delivery:del,lines});
   $('#pb').disabled=true;

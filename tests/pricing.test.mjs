@@ -10,7 +10,7 @@ async function restock(product, row) {
   const field = { r_date: '2026-12-22', r_sup: 'v', r_ref: '', r_notes: '', r_other: '0', r_del: '0' };
   const env = { P, R: [{ pid: 'p', ...row }], $: s => ({ value: field[s.slice(1)] ?? '' }), today: () => '2026-12-22', toC: v => Math.round(parseFloat(v || 0) * 100), peso: String,
     supplierCache: [{ id: 'v', name: 'S' }], uiAlert: m => { throw Error(m) }, uiConfirm: async () => true, transactionRef: c => ({ path: c, id: 'r' }), nid: c => ({ path: c }), fs: { batch: () => bt, doc: p => p }, inc: n => n, stk: i => P[i].stock, me: { uid: 'u', name: 'U' }, TS: 0, basePrice, send: async () => true, closeM() {} };
-  await new Function(...Object.keys(env), read('post.js') + ';' + read('restock.js') + ';return postRest()')(...Object.values(env));
+  await new Function(...Object.keys(env), read('units.js') + read('post.js') + ';' + read('sales.js').match(/const packOf=[\s\S]*?const rowErr=.*/)[0] + ';' + read('restock.js') + ';return postRest()')(...Object.values(env));
   return { up: writes.find(w => w[0] === 'products/p')[1], history: writes.filter(w => w[0] === 'priceHistory').map(w => w[1].type) };
 }
 const old = { name: 'A', stock: 10, cost: 10000, price: 15000 };
