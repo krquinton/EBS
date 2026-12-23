@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBS checking accounts mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ebs/css/style.css">
+<style>
+.mock-note{margin:0;padding:8px 20px;background:#27263b;color:#fff;font-size:13px;display:flex;gap:8px 16px;justify-content:center;align-items:center;flex-wrap:wrap}
+.mock-note button{background:none;color:#fff;padding:5px 10px}
+.accts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}
+.acct{background:#fff;border:1px solid var(--b);border-radius:20px;padding:18px 20px}
+.acct header{all:unset;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.acct h3{margin:0}.acct .big{display:block;font:700 30px/1.25 'Manrope',sans-serif;letter-spacing:-.04em;margin:2px 0 12px}
+.acct dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:0;font-size:13px}.acct dt{color:var(--m)}.acct dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.acct .t{border-top:1px solid var(--b);padding-top:7px;font-weight:700;color:var(--t)}
+.reg td{vertical-align:top}.reg tr.void td{color:var(--m)}.reg tr.void .amt{text-decoration:line-through}.reg .chk{font-weight:700;white-space:nowrap}
+.reg tr.later td{background:#fafaff}.hrp .reg .acts button{margin:0 4px 4px 0}.reg .tag{white-space:nowrap}.hrp .reg td,.hrp .reg th{padding-left:9px;padding-right:9px}
+.pick{display:grid;gap:8px;margin:0 0 12px}.pick label{display:flex;gap:12px;align-items:center;border:1px solid var(--b);border-radius:12px;padding:10px 14px;cursor:pointer}.pick label:has(:checked){border-color:var(--p);background:var(--pl)}.pick input{width:20px;height:20px;min-height:0;accent-color:var(--p);flex:none}.pick span{flex:1}
+.hrp .sums{align-items:center}.head-acts{display:flex;gap:8px;flex-wrap:wrap}
+</style></head><body>
+<div class="mock-note"><span>Mockup. Sample names and amounts. Pretend today is Wednesday, Dec 23, 2026.</span><button onclick="location.reload()">Reset</button></div>
+<div id="app"><aside><h1>EBS</h1><nav aria-label="Main">
+<div class="nav-g"><b>Sales</b><a href="#" data-p="recv" onclick="return goPage('recv')"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h12v4M3 7h18v13H5a2 2 0 0 1-2-2zM21 11h-5v5h5"/></svg><span>Receivables</span></a></div>
+<div class="nav-g"><b>Inventory</b><a href="#" onclick="return false"><svg viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-6h6v6"/></svg><span>Suppliers</span></a></div>
+<div class="nav-g"><b>Admin</b>
+<a href="#" onclick="return false"><svg viewBox="0 0 24 24"><path d="M4 3v18h17M9 17v-5M13 17V8M17 17v-7"/></svg><span>Reports</span></a>
+<a href="#" onclick="return false"><svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM6.5 12h.1M17.5 12h.1"/><circle cx="12" cy="12" r="2.5"/></svg><span>Expenses</span></a>
+<a href="#" data-p="bank" class="on" aria-current="page" onclick="return goPage('bank')"><svg viewBox="0 0 24 24"><path d="M3 10h18L12 4zM5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg><span>Checking Accounts</span></a>
+<a href="#" onclick="return false"><svg viewBox="0 0 24 24"><path d="M3 7h18v13H3zM9 7V4h6v3M6 17a3 3 0 0 1 6 0M15 11h3M15 15h3"/><circle cx="9" cy="12" r="1.7"/></svg><span>Employees</span></a>
+</div></nav></aside>
+<section><header><span></span><span>Admin</span></header><div id="main"></div></section></div>
+<div id="md"></div><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),TODAY='2026-12-23',GAP=50;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const peso=c=>(c<0?'-':'')+'₱'+(Math.abs(c)/100).toLocaleString('en-US',{minimumFractionDigits:2}),toC=v=>Math.round(Number(v)*100),pe=c=>(c/100).toFixed(2);
+const nice=d=>new Date(d).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
+const monthName=m=>new Date(m+'-01').toLocaleDateString('en-US',{timeZone:'UTC',month:'long',year:'numeric'});
+const moveMonth=(m,n)=>{const d=new Date(m+'-01');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,7)};
+const sum=(l,f)=>l.reduce((n,x)=>n+f(x),0);
+let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)};
+const closeM=()=>{$('#md').classList.remove('on');$('#md').innerHTML=''};
+const modal=h=>{$('#md').innerHTML=`<div class="mbox hrp sm" role="dialog" aria-modal="true">${h}</div>`;$('#md').classList.add('on');$('#md input,#md select')?.focus()};
+addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+const end=l=>`<div class="end"><button type="button" onclick="closeM()">Cancel</button><button class="p">${l}</button></div>`;
+
+/* sample data. amt = effect on the balance, in centavos. st: open, cleared, void. Customer checks (cust): wait, cleared, bounced; no bank = not yet deposited */
+const KIND={check:'Check',cust:'Customer check',deposit:'Deposit',withdraw:'Withdrawal',interest:'Interest',charge:'Bank charge'};
+const S={
+ banks:{rcbc:{name:'RCBC',start:25000000,from:'2026-11-31'},mbtc:{name:'Metrobank',start:null,from:''}},
+ owe:[{id:'d1',sup:'Mindoro Hardware Supply',ref:'10482',date:'2026-12-05',bal:4480000},{id:'d2',sup:'Mindoro Hardware Supply',ref:'10517',date:'2026-12-14',bal:2240000},{id:'d3',sup:'Batangas Steel Trading',ref:'SI-7731',date:'2026-12-10',bal:8960000}],
+ due:[{id:'s1',cust:'Santos Construction',dr:'10233',date:'2026-12-02',bal:3850000},{id:'s2',cust:'Santos Construction',dr:'10261',date:'2026-12-11',bal:1475000},{id:'s3',cust:'Naujan Builders',dr:'10270',date:'2026-12-15',bal:2160000}],
+ rows:[
+  {b:'rcbc',date:'2026-12-01',k:'deposit',note:'Sales, Nov 28 to 30',amt:6850000},
+  {b:'rcbc',date:'2026-12-03',k:'check',no:'0001231',who:'Batangas Steel Trading',note:'Invoice SI-7690',amt:-7425000,st:'cleared'},
+  {b:'rcbc',date:'2026-12-07',k:'check',no:'0001232',who:'Calapan Lot Rental',note:'Rent, December',amt:-1500000,st:'cleared'},
+  {b:'rcbc',date:'2026-12-10',k:'check',no:'0001233',who:'Mindoro Hardware Supply',note:'Wrong name on the check',amt:-3200000,st:'void'},
+  {b:'rcbc',date:'2026-12-10',k:'check',no:'0001234',who:'Mindoro Hardware Supply',note:'Invoice 10455',amt:-3200000,st:'cleared'},
+  {b:'rcbc',date:'2026-12-14',k:'deposit',note:'Sales, Dec 7 to 12',amt:9240000},
+  {b:'rcbc',date:'2026-12-15',k:'interest',note:'',amt:10000,gross:12500,tax:2500},
+  {b:'rcbc',date:'2026-12-18',k:'charge',note:'New checkbook',amt:-50000},
+  {b:'rcbc',date:'2026-12-19',k:'check',no:'0001236',who:'Luzon Paint Center',note:'Invoice 5521, tax withheld ₱450.00',amt:-4995000,st:'open'},
+  {b:'rcbc',date:'2026-12-30',k:'check',no:'0001237',who:'Batangas Steel Trading',note:'Invoice SI-7715',amt:-8250000,st:'open'},
+  {b:'mbtc',date:'2026-12-08',k:'check',no:'2204510',who:'Tamaraw Trucking',note:'Delivery',amt:-850000,st:'cleared'},
+  {b:'mbtc',date:'2026-12-21',k:'check',no:'2204511',who:'Oriental Electrical Supply',note:'Invoice 3380',amt:-2675000,st:'open'},
+  {b:'rcbc',date:'2026-12-17',k:'cust',no:'553021',from:'BDO',who:'Victoria Homes',note:'DR 10248',amt:4200000,st:'cleared'},
+  {b:'rcbc',date:'2026-12-22',k:'cust',no:'884107',from:'BPI',who:'Pinamalayan Builders',note:'DR 10255',amt:2800000,st:'wait'},
+  {b:'',date:'2026-12-21',k:'cust',no:'120045',from:'Landbank',who:'Roxas Hardware',note:'DR 10259',amt:1550000,st:'wait'}
+ ].map((r,i)=>({...r,id:i+1}))};
+let view='all',bank='rcbc',month='2026-12',show='all',seq=100;
+
+/* math */
+const live=b=>S.rows.filter(r=>r.b===b&&!['void','wait','bounced'].includes(r.st)); // a customer check counts only once it cleared
+const waitIn=b=>S.rows.filter(r=>r.b===b&&r.st==='wait');
+const counted=(b,r)=>r.date>S.banks[b].from; // the starting balance already includes everything up to its date
+const balAt=(b,d)=>S.banks[b].start+sum(live(b).filter(r=>counted(b,r)&&r.date<=d),r=>r.amt);
+const openChecks=b=>live(b).filter(r=>r.k==='check'&&r.st==='open');
+const checksOf=b=>S.rows.filter(r=>r.b===b&&r.k==='check').sort((x,y)=>x.no-y.no);
+function missing(b){const out=[],l=checksOf(b);l.forEach((c,i)=>{const p=l[i-1];if(p&&c.no-p.no<=GAP)for(let n=+p.no+1;n<+c.no;n++)out.push(String(n).padStart(c.no.length,'0'))});return out} // a bigger jump is a new checkbook
+const nextNo=b=>{const l=S.rows.filter(r=>r.b===b&&r.k==='check'),c=l[l.length-1];if(!c)return '';let n=+c.no+1;while(l.some(r=>+r.no===n))n++;return String(n).padStart(c.no.length,'0')};
+
+/* page */
+const setView=v=>{view=v;if(v!=='all')bank=v;draw()},goBank=b=>{bank=b;if(view!=='all')view=b};
+function card(b){
+  const a=S.banks[b],due=openChecks(b).filter(r=>r.date<=TODAY),later=openChecks(b).filter(r=>r.date>TODAY),inn=waitIn(b),has=a.start!==null,now=has&&balAt(b,TODAY),after=has&&balAt(b,'9999');
+  const row=(l,v,c='')=>`<dt class="${c}">${l}<dd class="${c}${v<0?' bad':''}">${peso(v)}`;
+  return `<div class="acct"><header><h3>${a.name}</h3></header>
+  ${has?`<span class="sub">Balance today, all checks deducted</span><b class="big ${now<0?'bad':''}">${peso(now)}</b>`:`<span class="sub">No balance yet. Checks are still tracked.</span><p><button onclick="startForm('${b}')">Set starting balance</button></p>`}
+  <dl>${row(`Not yet cleared (${due.length})`,-sum(due,r=>r.amt))}${has?row('Bank should show',now-sum(due,r=>r.amt),'t'):''}${inn.length?row(`Customer checks not yet cleared (${inn.length})`,sum(inn,r=>r.amt)):''}${row(`Post-dated checks (${later.length})`,-sum(later,r=>r.amt))}${has&&later.length?row('Left after post-dated checks',after,'t'):''}</dl></div>`;
+}
+let page='bank';
+function goPage(p){page=p;document.querySelectorAll('nav [data-p]').forEach(a=>{a.classList.toggle('on',a.dataset.p===p);a.toggleAttribute('aria-current',a.dataset.p===p)});draw();return false}
+const custActs=r=>r.st==='wait'?`<button class="p" aria-label="Mark check ${esc(r.no)} as cleared" onclick="custClear(${r.id})">Cleared</button> <button aria-label="Check ${esc(r.no)} bounced or was cancelled" onclick="bounceForm(${r.id})">Bounced</button>`:r.st==='cleared'?`<button aria-label="Undo cleared for check ${esc(r.no)}" onclick="custUndo(${r.id})">Undo</button>`:'';
+function draw(){
+  if(page==='recv')return drawRecv();
+  const on=view==='all'?Object.keys(S.banks):[view],one=view!=='all',a=S.banks[bank],has=one&&a.start!==null,yr=month.slice(0,4),int=on.flatMap(live).filter(r=>r.k==='interest'&&r.date.startsWith(yr));
+  let list=show==='open'?on.flatMap(b=>[...openChecks(b),...waitIn(b)]):S.rows.filter(r=>on.includes(r.b)&&r.date.startsWith(month)&&(show==='all'||r.k==='check'||r.k==='cust'));
+  list=[...list].sort((x,y)=>x.date.localeCompare(y.date)||x.id-y.id);
+  let run=has&&balAt(bank,month+'-00');const firstDay=has&&show==='all'; // the balance only makes sense with every entry in view
+  const rows=list.map(r=>{
+    const v=r.st==='void'||r.st==='bounced',inBal=has&&r.st!=='wait'&&counted(bank,r);if(!v&&inBal)run+=r.amt;
+    const tag=v?`<span class="tag no">${r.st==='void'?'Void':'Bounced'}</span>`:r.k!=='check'&&r.k!=='cust'?'':r.st==='cleared'?'<span class="tag ok">Cleared</span>':r.date>TODAY?'<span class="tag">Post-dated</span>':'<span class="tag lo">Not cleared</span>';
+    const what=r.k==='cust'?`<b>${esc(r.who)}</b><span class="sub">Customer check, ${esc([r.from,r.note].filter(Boolean).join(', '))}</span>`:r.k==='check'?`<b>${esc(r.who||'Void check')}</b>${r.note?`<span class="sub">${esc(r.note)}</span>`:''}`:`<b>${KIND[r.k]}</b><span class="sub">${r.k==='interest'?`Earned ${peso(r.gross)}, tax ${peso(r.tax)}`:esc(r.note)}</span>`;
+    return `<tr class="${v?'void':r.date>TODAY?'later':''}"><td>${nice(r.date)}${one?'':`<td>${S.banks[r.b].name}`}<td class="chk">${r.no||'—'}<td>${what}<td class="r amt">${r.amt>0?peso(r.amt):''}<td class="r amt">${r.amt<0?peso(-r.amt):''}${firstDay?`<td class="r">${v||!inBal?'':`<b class="${run<0?'bad':''}">${peso(run)}</b>`}`:''}<td>${tag}<td class="acts">${r.k==='cust'?custActs(r):`${r.k==='check'&&r.st==='open'&&r.date<=TODAY?`<button class="p" aria-label="Mark check ${r.no} as cleared" onclick="clearIt(${r.id})">Cleared</button> `:''}${v||r.st==='cleared'?'':`<button aria-label="Cancel ${r.no?'check '+r.no:KIND[r.k]}" onclick="cancelForm(${r.id})">Cancel</button>`}${r.st==='cleared'?`<button aria-label="Undo cleared for check ${r.no}" onclick="unclear(${r.id})">Undo</button>`:''}`}</tr>`}).join('');
+  $('#main').innerHTML=`<div class="hrp"><div class="page-head"><h2>Checking Accounts <small>checks, deposits and balance</small></h2><div class="head-acts"><button onclick="entryForm()">+ Deposit or other entry</button><button class="p" onclick="checkForm()">+ Issue check</button></div></div>
+  <div class="bar"><div class="seg" role="group" aria-label="Bank">${[['all','Both banks'],...Object.entries(S.banks).map(([k,x])=>[k,x.name])].map(([k,n])=>`<button aria-pressed="${view===k}" onclick="setView('${k}')">${n}</button>`).join('')}</div></div>
+  <div class="accts">${on.map(card).join('')}</div>
+  ${waitIn('').length?`<div class="card w"><h3 style="margin:0 0 4px">Customer checks to deposit</h3><p class="sub" style="margin:0 0 10px">Received, but no account chosen yet.</p><table><tbody>${waitIn('').map(r=>`<tr><td>${nice(r.date)}<td class="chk"><b>${esc(r.no)}</b><td><b>${esc(r.who)}</b><span class="sub">${esc([r.from,r.note].filter(Boolean).join(', '))}</span><td class="r"><b>${peso(r.amt)}</b><td class="r"><button class="p" onclick="depositForm(${r.id})">Deposit</button> <button onclick="bounceForm(${r.id})">Cancel</button></tr>`).join('')}</tbody></table></div>`:''}
+  ${on.map(b=>{const g=missing(b);return g.length?`<div class="note lo"><b>${S.banks[b].name}: no record for check ${g.slice(0,5).join(', ')}${g.length>5?` and ${g.length-5} more`:''}.</b> Was it used or spoiled? <button onclick="bank='${b}';checkForm('${g[0]}')">Record it</button> <button onclick="bank='${b}';voidNo('${g[0]}')">Mark as void</button></div>`:''}).join('')}
+  <div class="card w"><div class="wknav"><button aria-label="Previous month" onclick="month=moveMonth(month,-1);draw()">‹</button><b>${show==='open'?'All months':monthName(month)}</b><button aria-label="Next month" onclick="month=moveMonth(month,1);draw()">›</button>
+  <div class="seg" style="margin-left:auto">${[['all','All entries'],['checks','Checks'],['open','Not cleared']].map(([k,n])=>`<button aria-pressed="${show===k}" onclick="show='${k}';draw()">${n}</button>`).join('')}</div></div>
+  <p class="sums">${one?'':'<span>Choose one bank to see its running balance.</span>'}${has?`<span>Starting balance <b>${peso(a.start)}</b>, end of ${monthName(a.from.slice(0,7))} <button onclick="startForm('${bank}')">Change</button></span>`:''}<span>Interest earned ${yr} <b>${peso(sum(int,r=>r.gross))}</b></span><span>Tax on interest ${yr} <b>${peso(sum(int,r=>r.tax))}</b></span></p>
+  <table class="reg"><thead><tr><th>Date${one?'':'<th>Bank'}<th>Check no.<th>Details<th class="r">Money in<th class="r">Money out${firstDay?'<th class="r">Balance':''}<th>Status<th>Actions</tr></thead><tbody>${firstDay?`<tr><td><td><td class="sub">Balance before ${monthName(month)}<td><td><td class="r"><b>${peso(balAt(bank,month+'-00'))}</b><td><td></tr>`:''}${rows||`<tr><td colspan="${firstDay||!one?8:7}" class="empty">${show==='open'?'All checks are cleared.':'No entries in this month.'}</tr>`}</tbody></table></div></div>`;
+}
+
+/* issue a check */
+const bankSel=()=>`<label>Account<select id="kB" onchange="$('#kN')&&($('#kN').value=nextNo(this.value))">${Object.entries(S.banks).map(([k,a])=>`<option value="${k}" ${k===bank?'selected':''}>${a.name}</option>`).join('')}</select></label>`;
+function checkForm(no){
+  modal(`<h3>Issue check</h3><form onsubmit="saveCheck(event)"><div class="f">${bankSel()}<label>Check number<input id="kN" inputmode="numeric" pattern="[0-9]+" required value="${no||nextNo(bank)}"></label><label>Date on the check<input id="kD" type="date" required value="${TODAY}"></label></div>
+  <h4>What is it for?</h4><div class="seg" id="kF">${[['sup','Supplier delivery'],['exp','Expense'],['other','Other']].map(([k,n])=>`<button type="button" data-k="${k}" onclick="kind('${k}')">${n}</button>`).join('')}</div><div id="kX" style="margin-top:12px"></div>${end('Save check')}</form>`);kind('sup');
+}
+let forWhat='sup';
+function kind(k){
+  forWhat=k;document.querySelectorAll('#kF button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+  const amt='<label>Amount ₱<input id="kA" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>',pay='<label>Pay to<input id="kP" required></label>';
+  $('#kX').innerHTML=k==='sup'?`<div class="f"><label>Supplier<select id="kS" onchange="deliveries()">${[...new Set(S.owe.map(o=>o.sup))].map(s=>`<option>${esc(s)}</option>`).join('')}</select></label></div><div class="pick" id="kL"></div><div class="f"><label>Tax withheld ₱ (2307)<input id="kW" type="number" min="0" step="0.01" inputmode="decimal" required oninput="net()"></label><label>Amount on the check<output id="kO"></output></label></div>`
+   :k==='exp'?`<div class="f">${pay}<label>Category<select id="kC">${['Gas','Food','Delivery','Supplies','Electricity and water','Internet','Repair','Other'].map(c=>`<option>${c}</option>`).join('')}</select></label>${amt}<label>Details<input id="kT" required></label></div><p class="sub">Also recorded in Expenses. It is not taken from cash on hand.</p>`
+   :`<div class="f">${pay}${amt}<label>Details<input id="kT" required></label></div><p class="sub">Recorded here only. Use this for a check that is already recorded somewhere else in EBS.</p>`;
+  if(k==='sup')deliveries();
+}
+function deliveries(){$('#kL').innerHTML=S.owe.filter(o=>o.sup===$('#kS')?.value).map((o,i)=>`<label><input type="checkbox" value="${o.id}" ${i?'':'checked'} onchange="tax()"><span><b>Invoice ${esc(o.ref)}</b><span class="sub">${nice(o.date)}</span></span><b>${peso(o.bal)}</b></label>`).join('')||'<p class="sub">No unpaid deliveries.</p>';tax()}
+const picked=()=>[...document.querySelectorAll('#kL :checked')].map(x=>S.owe.find(o=>o.id===x.value));
+const tax=()=>{$('#kW').value=pe(Math.round(sum(picked(),o=>o.bal)/1.12*.01));net()}; // 1% of the amount without VAT, same as Suppliers
+const net=()=>$('#kO').value=peso(sum(picked(),o=>o.bal)-toC($('#kW').value));
+function saveCheck(ev){
+  ev.preventDefault();const b=$('#kB').value,no=$('#kN').value,used=S.rows.find(r=>r.b===b&&r.k==='check'&&+r.no===+no);
+  if(used)return toast(`${S.banks[b].name} check ${used.no} is already recorded.`);
+  const r={id:++seq,b,date:$('#kD').value,k:'check',no,st:'open'};
+  if(forWhat==='sup'){const l=picked(),w=toC($('#kW').value),t=sum(l,o=>o.bal);if(!l.length)return toast('Tick at least one delivery.');if(w>=t)return toast('Tax withheld must be less than the amount.');Object.assign(r,{who:l[0].sup,note:'Invoice '+l.map(o=>o.ref).join(', ')+(w?`, tax withheld ${peso(w)}`:''),amt:w-t,owe:l});S.owe=S.owe.filter(o=>!l.includes(o))}
+  else Object.assign(r,{who:$('#kP').value,note:(forWhat==='exp'?$('#kC').value+', ':'')+$('#kT').value,amt:-toC($('#kA').value)});
+  S.rows.push(r);goBank(b);month=r.date.slice(0,7);if(show==='open'&&r.date>TODAY)show='all';closeM();draw();toast('Check saved.');
+}
+/* other entries */
+function entryForm(){modal(`<h3>Deposit or other entry</h3><form onsubmit="saveEntry(event)"><div class="f">${bankSel()}<label>Type<select id="eK" onchange="entryKind()">${Object.entries(KIND).filter(([k])=>k!=='check'&&k!=='cust').map(([k,n])=>`<option value="${k}">${k==='interest'?'Interest earned and tax':n}</option>`).join('')}</select></label><label>Date<input id="eD" type="date" max="${TODAY}" required value="${TODAY}"></label></div><div id="eX"></div>${end('Save entry')}</form>`);entryKind()}
+function entryKind(){const k=$('#eK').value;$('#eX').innerHTML=`<div class="f"><label>${k==='interest'?'Interest earned ₱':'Amount ₱'}<input id="eA" type="number" min="0.01" step="0.01" inputmode="decimal" required ${k==='interest'?'oninput="$(\'#eT\').value=pe(Math.round(toC(this.value)*.2));eNet()"':''}></label>${k==='interest'?'<label>Tax deducted ₱<input id="eT" type="number" min="0" step="0.01" inputmode="decimal" required oninput="eNet()"></label><label>Added to the balance<output id="eO">₱0.00</output></label>':'<label>Details<input id="eN"></label>'}</div>${k==='interest'?'<p class="sub">The tax is filled in at 20%. Change it if the bank statement shows a different amount.</p>':k==='charge'?'<p class="sub">Also recorded in Expenses as Bank charges.</p>':''}`}
+const eNet=()=>$('#eO').value=peso(toC($('#eA').value)-toC($('#eT').value));
+function saveEntry(ev){ev.preventDefault();const k=$('#eK').value,a=toC($('#eA').value),t=k==='interest'?toC($('#eT').value):0;if(t>a)return toast('Tax cannot be more than the interest.');goBank($('#kB').value);S.rows.push({id:++seq,b:bank,date:$('#eD').value,k,note:$('#eN')?.value||'',amt:k==='deposit'||k==='interest'?a-t:-a,...(k==='interest'?{gross:a,tax:t}:{})});month=$('#eD').value.slice(0,7);show='all';closeM();draw();toast('Entry saved.')}
+/* customer checks */
+function drawRecv(){$('#main').innerHTML=`<div class="hrp"><h2>Receivables <small>Open balance ${peso(sum(S.due,d=>d.bal))}</small></h2><div class="card w"><table><thead><tr><th>Date<th>DR<th>Customer<th class="r">Balance<th>Actions</tr></thead><tbody>${S.due.map(d=>`<tr><td>${nice(d.date)}<td>${esc(d.dr)}<td><b>${esc(d.cust)}</b><td class="r">${peso(d.bal)}<td><button class="p" onclick="payForm('${d.id}')">Record payment</button></tr>`).join('')||'<tr><td colspan="5" class="empty">No unpaid transactions.</tr>'}</tbody></table></div></div>`}
+function payForm(id){
+  const d=S.due.find(x=>x.id===id),l=S.due.filter(x=>x.cust===d.cust);
+  modal(`<h3>Record payment, ${esc(d.cust)}</h3><form onsubmit="savePay(event)"><div class="f"><label>Method<select id="pM" onchange="payKind()"><option>Cash</option><option selected>Check</option><option>Bank</option><option>GCash</option></select></label><label>Payment date<input type="date" id="pD" value="${TODAY}" max="${TODAY}" required></label></div>
+  <h4>Transactions paid</h4><div class="pick" id="pL">${l.map(x=>`<label><input type="checkbox" value="${x.id}" ${x===d?'checked':''} onchange="paySum()"><span><b>DR ${esc(x.dr)}</b><span class="sub">${nice(x.date)}</span></span><b>${peso(x.bal)}</b></label>`).join('')}</div>
+  <div class="f"><label>Amount ₱<input id="pA" type="number" min="0.01" step="0.01" inputmode="decimal" required></label></div><div id="pX"></div>${end('Record payment')}</form>`);payKind();paySum();
+}
+const paid=()=>[...document.querySelectorAll('#pL :checked')].map(x=>S.due.find(d=>d.id===x.value));
+const paySum=()=>$('#pA').value=pe(sum(paid(),d=>d.bal));
+function payKind(){$('#pX').innerHTML=$('#pM').value==='Check'?`<h4>Customer's check</h4><div class="f"><label>Check number<input id="pN" inputmode="numeric" required></label><label>Customer's bank<input id="pB"></label><label>Date on the check<input id="pC" type="date" value="${TODAY}" required></label><label>Deposit to<select id="pT">${Object.entries(S.banks).map(([k,a])=>`<option value="${k}">${a.name}</option>`).join('')}<option value="">Not yet decided</option></select></label></div><p class="sub">It appears in Checking Accounts right away. It is added to the balance when the check clears.</p>`:''}
+function savePay(ev){
+  ev.preventDefault();const l=paid(),a=toC($('#pA').value);if(!l.length)return toast('Tick at least one transaction.');if(a>sum(l,d=>d.bal))return toast('The amount is more than the balance.');
+  const m=$('#pM').value;let left=a;const cuts=[];l.forEach(d=>{const c=Math.min(left,d.bal);if(c){cuts.push([d,c]);d.bal-=c;left-=c}});S.due=S.due.filter(d=>d.bal>0); // oldest first
+  if(m==='Check'){const b=$('#pT').value;S.rows.push({id:++seq,b,date:$('#pC').value,k:'cust',no:$('#pN').value,from:$('#pB').value,who:l[0].cust,note:'DR '+cuts.map(c=>c[0].dr).join(', '),amt:a,st:'wait',cuts});closeM();draw();return toast(b?`Payment recorded. The check is in ${S.banks[b].name}.`:'Payment recorded. The check is waiting for deposit.')}
+  closeM();draw();toast('Payment recorded.');
+}
+function depositForm(id){const r=get(id);modal(`<h3>Deposit check ${esc(r.no)}</h3><p>${esc(r.who)}, ${peso(r.amt)}, dated ${nice(r.date)}.</p><form onsubmit="depositIt(event,${id})"><div class="f">${bankSel()}</div>${end('Deposit check')}</form>`)}
+function depositIt(ev,id){ev.preventDefault();const r=get(id);r.b=$('#kB').value;goBank(r.b);month=r.date.slice(0,7);closeM();draw();toast(`Check is in ${S.banks[r.b].name}. Waiting to clear.`)}
+function custClear(id){const r=get(id);modal(`<h3>Check ${esc(r.no)} cleared?</h3><p>${esc(r.who)}, ${peso(r.amt)}. It will be added to the ${S.banks[r.b].name} balance.</p><form onsubmit="custClearIt(event,${id})"><div class="f"><label>Date it entered the account<input id="cD" type="date" value="${TODAY}" max="${TODAY}" min="${r.date}" required></label></div>${end('Mark as cleared')}</form>`)}
+function custClearIt(ev,id){ev.preventDefault();const r=get(id);r.was=r.date;r.date=$('#cD').value;r.st='cleared';closeM();draw();toast('Added to the balance.')}
+function custUndo(id){const r=get(id);r.date=r.was||r.date;r.st='wait';draw();toast('Removed from the balance. Waiting to clear again.')}
+function bounceForm(id){const r=get(id);modal(`<h3>Check ${esc(r.no)} bounced or cancelled?</h3><p>The payment of ${peso(r.amt)} is cancelled, and ${esc(r.who)} owes it again (${esc(r.note)}).</p><form onsubmit="bounceIt(event,${id})"><div class="f"><label>Reason<input id="xW" required></label></div>${end('Cancel payment').replace('>Cancel<','>Keep it<')}</form>`)}
+function bounceIt(ev,id){
+  ev.preventDefault();const r=get(id);r.st='bounced';(r.cuts||[[{id:'r'+id,cust:r.who,dr:r.note.replace('DR ',''),date:r.date,bal:0},r.amt]]).forEach(([d,c])=>{d.bal+=c;if(!S.due.includes(d))S.due.push(d)});r.note+=', '+$('#xW').value;
+  closeM();draw();toast(`Payment cancelled. ${r.who} owes ${peso(r.amt)} again.`);
+}
+/* cleared, cancel, starting balance */
+const get=id=>S.rows.find(r=>r.id===id);
+function clearIt(id){get(id).st='cleared';draw();toast(`Check ${get(id).no} cleared.`)}
+function unclear(id){get(id).st='open';draw();toast(`Check ${get(id).no} is not cleared again.`)}
+function voidNo(no){S.rows.push({id:++seq,b:bank,date:TODAY,k:'check',no,who:'',note:'Spoiled or not used',amt:0,st:'void'});draw();toast(`Check ${no} marked as void.`)}
+function cancelForm(id){const r=get(id);modal(r.k==='check'?`<h3>Cancel check ${r.no}?</h3><p>${esc(r.who)}, ${peso(-r.amt)}. The amount goes back to the balance${r.owe?', and the delivery becomes unpaid again':''}.</p><form onsubmit="cancelIt(event,${id})"><div class="pick"><label><input type="radio" name="how" value="void" checked><span><b>Void the check</b><span class="sub">It was spoiled, returned or stopped. The number stays on the list.</span></span></label><label><input type="radio" name="how" value="del"><span><b>Typed wrong</b><span class="sub">Remove this entry so the same number can be recorded again.</span></span></label></div><div class="f"><label>Reason<input id="xW" required></label></div>${end('Cancel check').replace('>Cancel<','>Keep it<')}</form>`
+  :`<h3>Remove this entry?</h3><p>${KIND[r.k]}, ${peso(Math.abs(r.amt))}, ${nice(r.date)}.</p><form onsubmit="cancelIt(event,${id})"><div class="f"><label>Reason<input id="xW" required></label></div>${end('Remove entry').replace('>Cancel<','>Keep it<')}</form>`)}
+function cancelIt(ev,id){ev.preventDefault();const r=get(id),how=new FormData(ev.target).get('how');if(r.owe)S.owe.push(...r.owe);if(how==='void'){r.st='void';r.note=$('#xW').value}else S.rows=S.rows.filter(x=>x!==r);closeM();draw();toast(how==='void'?`Check ${r.no} is void.`:'Entry removed.')}
+function startForm(b){const a=S.banks[b];modal(`<h3>${a.name} starting balance</h3><p>Optional. Without it, checks are tracked but no running balance is shown.</p><form onsubmit="saveStart(event,'${b}')"><div class="f"><label>Balance ₱<input id="sA" type="number" step="0.01" inputmode="decimal" value="${a.start===null?'':pe(a.start)}"></label><label>At the end of<select id="sD">${[1,2,3,4,5,6].map(n=>moveMonth(TODAY.slice(0,7),-n)).map(m=>`<option value="${m}" ${a.from.startsWith(m)?'selected':''}>${monthName(m)}</option>`).join('')}</select></label></div><p class="sub">Use the ending balance on that month's bank statement, minus the checks not yet cleared then. Entries from the next month on change the balance. Leave the amount blank to turn the balance off.</p>${end('Save balance')}</form>`)}
+function saveStart(ev,b){ev.preventDefault();const v=$('#sA').value;Object.assign(S.banks[b],v===''?{start:null,from:''}:{start:toC(v),from:$('#sD').value+'-31'});goBank(b);closeM();draw();toast('Saved.')}
+draw();
+/* self-check of the sample math */
+console.assert(balAt('rcbc','2026-12-23')===28130000,'balance today');console.assert(missing('rcbc').join()==='0001235','missing check');console.assert(nextNo('rcbc')==='0001238','next number');
+</script></body></html>
