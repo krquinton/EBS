@@ -16,7 +16,7 @@ const WIPES={
  logs:{name:'Logs',info:'Audit log, sync conflicts and checked Analytics problems. Records of deleted data always stay.',cols:['auditLogs','syncConflicts','checks']}
 };
 WIPES.all={name:'All data',word:'DELETE ALL DATA',info:'Everything above. Only users, permissions, the list of monthly bills and the minimum markup stay.',cols:[...new Set(Object.values(WIPES).flatMap(w=>w.cols))]};
-const COL_NAMES={supplierPayments:'supplier payments',borrows:'borrow records',borrowReturns:'borrow returns',priceHistory:'price changes',stockCounts:'stock counts',movements:'stock ledger entries',cashRequests:'cash requests',cashDays:'closed days',employeePay:'pay rates',timesheets:'weeks of work hours',cashAdvances:'cash advances',savings:'saved pay entries',bankEntries:'checking account entries',auditLogs:'audit log entries',syncConflicts:'sync conflicts',checks:'checked problems'};
+const COL_NAMES={supplierPayments:'supplier payments',borrows:'borrow records',borrowReturns:'borrow returns',priceHistory:'price changes',stockCounts:'stock counts',movements:'stock ledger entries',cashRequests:'cash requests',cashDays:'closed days',employeePay:'pay rates',timesheets:'weeks of work hours',cashAdvances:'cash advances',savings:'saved pay entries',bankEntries:'checking account entries',auditLogs:'audit log entries',syncConflicts:'sync conflicts',checks:'checked problems',meta:'record of checking account totals'};
 const wipeWord=k=>WIPES[k].word||'DELETE '+WIPES[k].name.toUpperCase();
 const WIPE_BATCH=200; // up to 2 writes each, and Firestore takes 500 in one batch
 let WIPE=null;
@@ -73,8 +73,8 @@ async function openWipe(k){
     if(WIPE!==t)return;Object.assign(t,loaded);
   }catch(e){if(WIPE===t)wipeSay('Unable to load the records, so nothing was deleted. '+e.message,true);return}
   if(!t.total)return wipeSay(k==='stock'?'Every product is already at 0.':'There is nothing to delete.');
-  const list=Object.entries(t.dels).filter(([,l])=>l.length).map(([c,l])=>`<li><b>${l.length.toLocaleString()}</b> ${COL_NAMES[c]||c}</li>`),fix=WIPES[k].fix;
-  if(t.fixes.length)list.push(`<li><b>${t.fixes.length.toLocaleString()}</b> ${fix[0]} ${k==='stock'?'set to 0':'updated, not deleted'}</li>`);
+  const list=Object.entries(t.dels).filter(([,l])=>l.length).map(([c,l])=>`<li><b>${l.length.toLocaleString()}</b> ${COL_NAMES[c]||c}</li>`),col=t.fixes[0]?.d.ref.parent.id;
+  if(t.fixes.length)list.push(`<li><b>${t.fixes.length.toLocaleString()}</b> ${COL_NAMES[col]||col} ${k==='stock'?'set to 0':'updated, not deleted'}</li>`);
   const warn=wipeWarnings(t),verb=WIPES[k].verb||'Delete';if(t.total>=20000)warn.push('The free Firebase plan allows 20,000 deletes a day. If this stops, continue tomorrow.');
   wipeBox(k,`<ul>${list.join('')}</ul>${warn.map(x=>`<p>${esc(x)}</p>`).join('')}
   <p><b>This cannot be undone.</b> Download the backup first. It is for looking up old records only and cannot be loaded back. Keep it private.</p>
@@ -86,7 +86,7 @@ async function openWipe(k){
 function closeWipe(){if(WIPE?.busy)return;WIPE=null;closeM()}
 function wipeBackup(){
   const t=WIPE,data=Object.fromEntries(Object.entries(t.dels).map(([c,l])=>[c,l.map(d=>({_path:d.ref.path,...d.data()}))]));
-  if(t.fixes.length)data[WIPES[t.k].fix[0]]=t.fixes.map(({d})=>({_path:d.ref.path,...d.data()}));
+  if(t.fixes.length)data[t.fixes[0].d.ref.parent.id]=t.fixes.map(({d})=>({_path:d.ref.path,...d.data()}));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download=`ebs-backup-${t.k}-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
   t.saved=true;$('#wipeSave').textContent='Download again';wipeSay('Backup downloaded. Check that the file is on this device.');$('#wipeWord').focus();
 }

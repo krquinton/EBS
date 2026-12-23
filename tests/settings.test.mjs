@@ -5,7 +5,7 @@ const root = new URL('../ebs/', import.meta.url), read = f => readFileSync(new U
 
 // a fake database: path -> data
 let db, commits, failAt;
-const ref = path => ({ path, id: path.split('/').pop() });
+const ref = path => ({ path, id: path.split('/').pop(), parent: { id: path.split('/').at(-2) } });
 const query = (test, from = 0, n = 0) => ({ where: (f, op, v) => query((p, d) => test(p, d) && v.includes(d[f]), from, n), limit: x => query(test, from, x), startAfter: d => query(test, d.i + 1, n),
   async get(o) { assert.equal(o.source, 'server'); const all = Object.keys(db).sort().filter(p => test(p, db[p])).slice(from, from + n); return { size: all.length, docs: all.map((p, i) => { const d = db[p]; return { i: from + i, id: ref(p).id, ref: ref(p), data: () => d } }) } } });
 const C = c => query(p => p.split('/').length === 2 && p.startsWith(c + '/'));
@@ -39,6 +39,17 @@ await wipe('all'); assert.deepEqual(Object.keys(db).filter(p => !p.startsWith('a
 assert.ok(has('auditLogs/kept')); assert.equal(Object.keys(db).filter(p => p.startsWith('auditLogs/')).length, 2);
 
 for (const k of ['banks', 'all']) { fill(); db['meta/banks'] = { list: { rcbc: { start: 5 } } }; await S.wipeRun(await S.wipeLoad(k)); assert.ok(!has('bankEntries/1')); assert.deepEqual(db['meta/banks'].list, {}) }
+
+// the dialog gets past loading and the backup has every record, for each choice
+const els = {}, $ = q => els[q] ??= { classList: { add() {}, toggle() {} }, focus() {} };
+let saved; class FakeBlob { constructor(x) { saved = JSON.parse(x[0]) } }
+const D = new Function(...Object.keys(env), '$', 'navigator', 'PEND', 'outbox', 'esc', 'document', 'URL', 'Blob', 'setTimeout', read('js/settings.js') + ';return{openWipe,wipeBackup}')(...Object.values(env), $, { onLine: true }, 0, () => [], String, { createElement: () => ({ click() {} }) }, { createObjectURL() {} }, FakeBlob, () => {});
+for (const k of Object.keys(S.WIPES)) {
+  fill(); db['meta/banks'] = { list: { rcbc: { start: 5 } } }; await D.openWipe(k);
+  assert.ok($('#md').innerHTML.includes('id="wipeGo"'), k); assert.ok(!$('#md').innerHTML.includes('undefined'), k);
+  D.wipeBackup(); assert.equal(Object.values(saved).flat().length, (await S.wipeLoad(k)).total, k);
+  if (k === 'all' || k === 'banks') assert.deepEqual(saved.meta, [{ _path: 'meta/banks', list: { rcbc: { start: 5 } } }]);
+}
 
 // many pages and batches, stopped halfway, then continued
 fill(); for (let i = 0; i < 2300; i++) db['priceHistory/n' + String(i).padStart(4, '0')] = {};
