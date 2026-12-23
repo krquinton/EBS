@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fil"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EBS markup mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../ebs/css/style.css">
+<style>
+.mock-note{margin:0;padding:10px 20px;background:#27263b;color:#fff;font-size:13px;text-align:center}
+.anl .set{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.anl td .sub{display:block;color:var(--m);font-size:12px}.anl td .tag{margin:2px 0}
+.anl td.min{white-space:nowrap}.anl .card h3+.mute{margin-bottom:14px}
+</style></head><body>
+<p class="mock-note">Mockup lang ito. Halimbawa ang lahat ng paninda at halaga, at walang nase-save.</p>
+<div id="app"><section><div id="main"></div></section></div>
+<div id="uiDialog"></div>
+<script>
+// cost and price are averages of what was sold; base = latest supplier price, now = price on the list today
+let L='tl',tab='now',days=30,store=10,done=false;
+const I=[
+ {n:'PVC pipe 1/2"',q:[14,60],cost:100,price:106,base:110,now:115},
+ {n:'Cement 40kg',q:[40,170],cost:230,price:240,base:230,now:240,min:3},
+ {n:'Tie wire 1kg',q:[9,35],cost:78,price:84,base:82,now:85},
+ {n:'Common nail 2" 1kg',q:[22,90],cost:60,price:85,base:60,now:85},
+ {n:'Plywood 1/4',q:[6,24],cost:380,price:425,base:385,now:430},
+ {n:'Paint brush 2"',q:[11,41],cost:28,price:45,base:28,now:45},
+ {n:'Door hinge 3"',q:[0,0],cost:52,price:0,base:55,now:58}];
+const noCost=['Sandpaper #120','Teflon tape'];
+const $=s=>document.querySelector(s),tx=(e,t)=>L==='tl'?t:e,p2=v=>'₱'+v.toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}),p0=v=>'₱'+Math.round(v).toLocaleString('en-PH');
+const pc=v=>+v.toFixed(1)+'%',minOf=i=>i.min??store,up=(s,c)=>(s-c)/c*100,floor=i=>Math.ceil(i.base*(100+minOf(i))-1e-6)/100,low=(s,c,m)=>s*100<c*(100+m)-1e-6;
+const num=(l,v,s='')=>`<div><span>${l}</span><b>${v}</b><small>${s}</small></div>`;
+const seg=(l,o,cur,f)=>`<div class="seg" role="group" aria-label="${l}">${o.map(([v,t])=>`<button type="button" aria-pressed="${v===cur}" onclick="${f}('${v}')">${t}</button>`).join('')}</div>`;
+const change=(k,name)=>`<button type="button" onclick="edit(${k})" aria-label="${tx('Change minimum','Baguhin ang minimum')}: ${name.replace(/"/g,'&quot;')}">${tx('Change','Baguhin')}</button>`;
+const table=(h,rows)=>`<div class="w"><table><thead><tr>${h.map(([t,r])=>`<th${r?' class="r"':''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][1]?'r':''}${h[i][2]?' min':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function draw(){
+ document.documentElement.lang=L==='tl'?'fil':'en';
+ const thin=I.filter(i=>low(i.now,i.base,minOf(i))).sort((a,b)=>up(a.now,a.base)-minOf(a)-up(b.now,b.base)+minOf(b)),n=thin.length,open=n&&!done;
+ const some=thin.slice(0,3).map(i=>tx(`${i.n}: supplier price ${p2(i.base)}, our price ${p2(i.now)}, raise to at least ${p2(floor(i))}`,`${i.n}: ${p2(i.base)} sa supplier, ${p2(i.now)} ang presyo natin, itaas sa ${p2(floor(i))} o higit pa`)).join('; ')+(n>3?tx(`; and ${n-3} more`,`; at ${n-3} pa`):'')+'.';
+ const now=`<div class="card"><h3>${tx('Needs your attention','Kailangan mong tingnan')}</h3><p class="mute">${tx('Most urgent first. Open one to see what happened and what to do.','Una ang pinaka-urgent. Buksan para makita ang nangyari at ang gagawin.')}</p>
+ ${open?`<details class="iss" open><summary><span class="tag lo">${tx('Check','Tingnan')}</span><b>${tx(`${n} ${n===1?'price is':'prices are'} too low`,`${n} presyo ang masyadong mababa ang patong`)}</b><span></span></summary><div class="in"><dl><div><dt>${tx('What happened','Ano ang nangyari')}</dt><dd>${some}</dd></div><div><dt>${tx('Why it matters','Bakit mahalaga')}</dt><dd>${tx('Your supplier price leaves less than the minimum markup, so each sale earns too little.','Sa presyo ng supplier ngayon, kulang sa minimum ang patong, kaya maliit ang kita sa bawat benta.')}</dd></div><div><dt>${tx('What to do','Ano ang gagawin')}</dt><dd>${tx('Raise these prices, or set a lower minimum for items that always have a thin markup.','Itaas ang presyo, o babaan ang minimum ng panindang talagang manipis ang patong.')}</dd></div></dl><div class="detail-actions"><button type="button" class="p" onclick="go('sales')">${tx('See details','Tingnan ang detalye')}</button><button type="button" onclick="done=true;draw()">${tx('Mark as checked','Na-check ko na')}</button></div></div></details>`
+ :`<ul class="good"><li><span class="tag ok">OK</span>${n?tx('Marked as checked.','Na-check na.')+` <button type="button" onclick="done=false;draw()">${tx('Put back on the list','Ibalik sa listahan')}</button>`:tx('Every price meets its minimum markup','Abot sa minimum ang patong ng lahat ng presyo')}</li></ul>`}</div>`;
+ const k=days===7?0:1,S=I.filter(i=>i.q[k]).sort((a,b)=>up(a.price,a.cost)-minOf(a)-up(b.price,b.cost)+minOf(b)),sold=S.reduce((t,i)=>t+i.q[k]*i.price,0),cost=S.reduce((t,i)=>t+i.q[k]*i.cost,0);
+ const sales=`<div class="card"><div class="page-head"><h3>${tx('How much did we make?','Magkano ang kinita natin?')}</h3>${seg(tx('Period','Panahon'),[[7,tx('Last 7 days','Huling 7 araw')],[30,tx('Last 30 days','Huling 30 araw')]],days,'period')}</div><div class="nums">${num(tx('Total sold','Kabuuang benta'),p0(sold))}${num(tx('What we paid for those items','Puhunan sa mga nabenta'),p0(cost))}${num(tx('What we earned','Kita'),p0(sold-cost),tx('Before rent, pay, and electricity','Hindi pa bawas ang upa, sahod, at kuryente'))}${num(tx('Average markup','Average na patong'),pc(up(sold,cost)),tx(`${p0(up(sold,cost))} added to every ₱100 we paid`,`${p0(up(sold,cost))} ang patong sa bawat ₱100 na puhunan`))}</div></div>
+ <div class="card"><h3>${tx('Are our prices high enough?','Sapat ba ang patong natin?')}</h3><p class="mute">${tx('Based on actual sales, discounts included. Furthest below the minimum first. Returns are not subtracted.','Batay sa totoong benta, kasama ang tawad. Una ang pinakamalayo sa minimum. Hindi bawas ang mga ibinalik.')}</p>
+ <div class="set"><span>${tx('Minimum for all items','Minimum sa lahat ng paninda')}: <b>${pc(store)}</b></span>${change(-1,tx('all items','lahat'))}</div>
+ ${table([[tx('Item','Paninda')],[tx('Markup','Patong'),1],[tx('We paid','Puhunan'),1],[tx('Sold for','Benta'),1],[tx('Minimum','Minimum'),1,1]],S.map(i=>[i.n+(low(i.price,i.cost,minOf(i))?` <span class="tag no">${tx('Low','Mababa')}</span>`:''),`<b>${pc(up(i.price,i.cost))}</b><span class="sub">${p2(i.price-i.cost)}</span>`,p2(i.cost),p2(i.price),`${pc(minOf(i))}${i.min===undefined?'':` <span class="mute">(${tx('own','sarili')})</span>`} ${change(I.indexOf(i),i.n)}`]))}
+ <p class="mute" style="margin-top:14px">${tx('Not in the average because no cost is recorded','Hindi kasama sa average dahil walang nakalistang puhunan')}: ${noCost.join(', ')}.</p></div>
+ ${n?`<div class="card"><h3>${tx('Prices to raise','Mga presyong dapat itaas')}</h3><p class="mute">${tx('Compares our price today with the latest supplier price. Items nobody bought are included.','Presyo natin ngayon kumpara sa huling presyo ng supplier. Kasama ang mga hindi pa nabibili.')}</p>${table([[tx('Item','Paninda')],[tx('Raise to at least','Itaas sa'),1],[tx('Our price','Presyo natin'),1],[tx('Supplier price','Presyo ng supplier'),1],[tx('Minimum','Minimum'),1]],thin.map(i=>[i.n,`<b>${p2(floor(i))}</b>`,p2(i.now),p2(i.base),pc(minOf(i))]))}</div>`:''}`;
+ $('#main').innerHTML=`<div class="anl"><div class="page-head"><div><p class="mute">Analytics</p><h2>${tx('Markup and low prices','Patong at mababang presyo')}</h2></div>${seg('Language / Wika',[['en','English'],['tl','Tagalog']],L,'lang')}</div><div class="tabs" role="group" aria-label="Analytics">${[['now',tx('Today','Ngayon')+(open?' (1)':'')],['sales',tx('Sales and earnings','Benta at kita')]].map(([t,l])=>`<button type="button" aria-pressed="${tab===t}" onclick="go('${t}')">${l}</button>`).join('')}</div>${tab==='now'?now:sales}</div>`;
+}
+const go=t=>{tab=t;draw();scrollTo(0,0)},lang=l=>{L=l;draw()},period=d=>{days=+d;draw()};
+function edit(k){
+ const i=I[k],h=$('#uiDialog'),close=()=>{h.classList.remove('on');h.innerHTML=''};
+ h.innerHTML=`<form class="ui-dialog-card" role="dialog" aria-modal="true" aria-labelledby="dt"><h3 id="dt">${i?i.n:tx('Minimum for all items','Minimum sa lahat ng paninda')}</h3><p><label for="dv">${i?tx(`Lowest markup allowed, in %. Leave blank to use the store minimum (${pc(store)}).`,`Pinakamababang patong, sa %. Iwanang blangko para gamitin ang minimum sa lahat (${pc(store)}).`):tx('Lowest markup allowed, in %. Items with their own minimum do not change.','Pinakamababang patong, sa %. Hindi magbabago ang panindang may sariling minimum.')}</label></p><input id="dv" inputmode="decimal" autocomplete="off" value="${i?i.min??'':store}"><p id="de" role="alert" style="color:var(--r)"></p><div class="ui-dialog-actions"><button type="button" id="dc">${tx('Cancel','Huwag na')}</button><button class="p">${tx('Save minimum','I-save ang minimum')}</button></div></form>`;
+ h.classList.add('on');$('#dv').select();$('#dc').onclick=close;h.onkeydown=e=>{if(e.key==='Escape')close()};
+ h.firstChild.onsubmit=e=>{e.preventDefault();const t=$('#dv').value.replace('%','').trim(),v=Number(t);if(t===''&&i)delete i.min;else if(t===''||!(v>=0&&v<=1000))return $('#de').textContent=tx('Enter a number from 0 to 1000.','Maglagay ng numero mula 0 hanggang 1000.');else if(i)i.min=v;else store=v;done=false;close();draw()};
+}
+draw();
+</script></body></html>
