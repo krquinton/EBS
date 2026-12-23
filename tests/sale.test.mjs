@@ -17,7 +17,7 @@ function app({ sale = {}, field = {}, days = [], db = {}, online = true, server,
     toC: v => Math.round(parseFloat(v) * 100), pe: c => (c / 100).toFixed(2), peso: c => 'P' + c / 100, esc: String, can: () => true, shortDay: d => d, niceDate: d => d, soft() {}, toast() {}, send: async () => true,
     aud: (_, action, e, id, before, after, why) => writes.push([action, { before, after, why }]), uiAlert: m => { alerts.push(m) }, uiConfirm: async () => true };
   env.me = { uid: 'u', name: 'U' };
-  const api = new Function(...Object.keys(env), read('sales.js') + ';drawRows=()=>{};return{editSale,saveSaleEdit,dropRow,deleteSale,confirmDelete,lastFirst,editCashDays,rows:()=>R,fields:()=>$("#md").innerHTML}')(...Object.values(env));
+  const api = new Function(...Object.keys(env), read('sales.js') + ';drawRows=()=>{};return{receiptHtml,editSale,saveSaleEdit,dropRow,deleteSale,confirmDelete,lastFirst,editCashDays,rows:()=>R,fields:()=>$("#md").innerHTML}')(...Object.values(env));
   return { api, writes, alerts, box, el, get: p => writes.filter(w => w[0] === p).map(w => w[1]) };
 }
 const form = { es_date: '2026-12-23', es_customer: 'Zkon', es_mode: 'Cash', es_dr: '1', es_why: 'typo' };
@@ -70,3 +70,10 @@ const at = n => ({ at: n && { toMillis: () => n } }); assert.deepEqual([at(1), a
 // all desktop scripts share one scope, so a name declared twice stops the whole page
 const page = readFileSync(new URL('../ebs/index.html', import.meta.url), 'utf8'); new Function([...page.matchAll(/<script src="js\/(.+?)"/g)].map(m => read(m[1])).join('\n;'));
 console.log('sale edit and delete checks passed');
+
+// the printed receipt: PO only when there is one, a line to write on when there is no DR, and the date as on the paper receipt
+{
+  const { api } = app(), html = api.receiptHtml({ ...base, dr: '', si: '77', account: 'RPC' });
+  assert.match(html, /12-23-2026/); assert.match(html, /SI No\.:<\/span><i>77</); assert.match(html, /PROJECT:<\/span><i>RPC</); assert.match(html, /Nº ____/); assert.doesNotMatch(html, /PO No/);
+  assert.match(api.receiptHtml({ ...base, dr: '2830', po: '9' }), /Nº 2830<[^]*PO No\.:<\/span><i>9</);
+}
