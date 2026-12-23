@@ -1,6 +1,6 @@
 /* ---------- pay and cash math, shared by the desktop and the hours app (hours/) ---------- */
 // Money is in centavos. A week is named by its Saturday.
-const DAYS6=['Mon','Tue','Wed','Thu','Fri','Sat'],CATS=['Gas','Food','Delivery','Supplies','Electricity and water','Repair','Other'];
+const DAYS6=['Mon','Tue','Wed','Thu','Fri','Sat'],CATS=['Gas','Food','Delivery','Supplies','Electricity and water','Internet','Repair','Other'];
 const addDay=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
 const weekOf=d=>{const n=new Date(Date.parse(d)).getUTCDay();return addDay(d,n?6-n:-1)}; // Sunday counts with the week that just ended
 const shortDay=d=>new Date(Date.parse(d)).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});

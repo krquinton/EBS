@@ -14,7 +14,7 @@ const WIPES={
  payroll:{name:'Payroll',info:'Employees, pay rates, work hours, payrolls, cash advances and saved pay (Ipon).',cols:['employees','employeePay','timesheets','payrolls','cashAdvances','savings'],note:'Payroll expenses stay in Expenses.'},
  logs:{name:'Logs',info:'Audit log, sync conflicts and checked Analytics problems. Records of deleted data always stay.',cols:['auditLogs','syncConflicts','checks']}
 };
-WIPES.all={name:'All data',word:'DELETE ALL DATA',info:'Everything above. Only users, permissions and the minimum markup stay.',cols:[...new Set(Object.values(WIPES).flatMap(w=>w.cols))]};
+WIPES.all={name:'All data',word:'DELETE ALL DATA',info:'Everything above. Only users, permissions, the list of monthly bills and the minimum markup stay.',cols:[...new Set(Object.values(WIPES).flatMap(w=>w.cols))]};
 const COL_NAMES={supplierPayments:'supplier payments',borrows:'borrow records',borrowReturns:'borrow returns',priceHistory:'price changes',stockCounts:'stock counts',movements:'stock ledger entries',cashRequests:'cash requests',cashDays:'closed days',employeePay:'pay rates',timesheets:'weeks of work hours',cashAdvances:'cash advances',savings:'saved pay entries',auditLogs:'audit log entries',syncConflicts:'sync conflicts',checks:'checked problems'};
 const wipeWord=k=>WIPES[k].word||'DELETE '+WIPES[k].name.toUpperCase();
 const WIPE_BATCH=200; // up to 2 writes each, and Firestore takes 500 in one batch

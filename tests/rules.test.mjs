@@ -20,7 +20,7 @@ let bad = 0, n = 0;
 const check = (name, got, allowed) => { n++; if (got !== (allowed ? 200 : 403)) { bad++; console.log('FAIL', name, '- expected', allowed ? 'allow' : 'deny', 'got', got) } };
 
 await commit('root', [
-  set('meta/app', { bootstrapped: true }), set('meta/pricing', { minUp: 10, by: 'x' }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
+  set('meta/app', { bootstrapped: true }), set('meta/pricing', { minUp: 10, by: 'x' }), set('meta/bills', { list: {}, by: 'x' }), set('users/boss', { name: 'b', role: 'superadmin', active: true }), set('users/boss2', { name: 'b2', role: 'superadmin', active: true }),
   set('products/p', { name: 'a', sku: 's', unit: 'pc', restock: 1, stock: 5, cost: 1, price: 2, active: true }), set('products/owed', { name: 'o', stock: 5, cost: 1, owe: 100000 }), set('borrows/b', { dir: 'in', lines: [1], open: true, by: 'x' }),
   set('customers/c', { name: 'c', active: true, by: 'x' }), set('customers/c/accounts/a', { code: '1', description: 'd', total: 0, active: true, by: 'x' }),
   set('sales/s', { total: 5, lines: [1], paid: 0, open: true, by: 'x', byName: 'x', notes: '' }), set('restocks/r', { total: 5, by: 'x' }), set('restocks/linked', { total: 5, by: 'x', supplierId: 'v' }), set('suppliers/v', { name: 'v', active: true, by: 'x' }), set('supplierPayments/y', { amount: 1, wht: 1, cert: '', by: 'x' }),
@@ -92,6 +92,7 @@ const ops = {
   'expense, too much from sales': [u => commit(u, [exp(id('expenses'), { by: u, fromSales: 6 })])], 'negative expense': [u => commit(u, [exp(id('expenses'), { by: u, amount: -5, fromSales: -5 })])],
   'cancel expense': [async u => { const p = id('expenses'); await commit('root', [exp(p, { by: 'x' })]); return commit(u, [upd(p, { undone: true }), exp(p + '_x', { by: u, amount: -5, fromSales: -2, rev: p.slice(9) })]) }, 'expenses', 'payroll'],
   'cancel for a different amount': [async u => { const p = id('expenses'); await commit('root', [exp(p, { by: 'x' })]); return commit(u, [upd(p, { undone: true }), exp(p + '_x', { by: u, amount: -5, fromSales: -4, rev: p.slice(9) })]) }],
+  'read monthly bills': [u => list(u, 'meta/bills'), 'expenses'], 'change monthly bills': [u => commit(u, [set('meta/bills', { list: { a: { name: 'n', next: '2026-12' } }, by: u })]), 'expenses'], 'monthly bills under another name': [u => commit(u, [set('meta/bills', { list: {}, by: 'x' })])], 'monthly bills as text': [u => commit(u, [set('meta/bills', { list: 'x', by: u })])],
   'rewrite expense': [up('expenses/x', { amount: '*' })],
   'close and reopen today': [async u => { const c = await commit(u, [shut(u)]); if (c !== 200) return c; return commit(u, [del('cashDays/' + day)]) }, 'expenses'],
   'close another day': [u => commit(u, [set('cashDays/2020-01-01', { date: '2020-01-01', count: 1, taken: 1, by: u })])],
@@ -167,7 +168,7 @@ const wiped = ['sales', 'payments', 'returns', 'restocks', 'supplierPayments', '
 await commit('root', wiped.map(c => set(c + '/wipe', { date: '2020-01-01', action: 'X', by: 'x' })));
 for (const c of wiped) { for (const u of ['admin', 'encoder', 'off', 'stranger']) check(`${u} deletes from ${c}`, await commit(u, [del(c + '/wipe')]), false); check(`superadmin deletes from ${c}`, await commit('boss', [del(c + '/wipe')]), true) }
 await commit('root', [set('auditLogs/kept', { action: 'DATA_DELETE', by: 'boss' })]); check('the record of a delete stays', await commit('boss', [del('auditLogs/kept')]), false);
-for (const p of ['meta/app', 'meta/pricing', 'users/boss']) check('superadmin deletes ' + p, await commit('boss', [del(p)]), false);
+for (const p of ['meta/app', 'meta/pricing', 'meta/bills', 'users/boss']) check('superadmin deletes ' + p, await commit('boss', [del(p)]), false);
 const accounts = async u => (await fetch(`${B}:runQuery`, { method: 'POST', headers: head(u), body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'accounts', allDescendants: true }] } }) })).status;
 check('superadmin reads all accounts', await accounts('boss'), true); check('admin reads all accounts', await accounts('admin'), false);
 await commit('root', [...Array(400).keys()].map(i => set('movements/w' + i, { qty: 1, by: 'x' }))); check('400 deletes in one batch', await commit('boss', [...Array(400).keys()].map(i => del('movements/w' + i))), true);

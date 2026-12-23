@@ -47,7 +47,7 @@ async function spendTx(done,news,fn){
   }catch(e){toast('Not saved.');uiAlert(e.code==='permission-denied'?"Not saved. Something changed on another device, this account does not have permission, or this computer's date is wrong. Check the page, then try again.":'Not saved. '+e.message);return false}
   finally{SPENDING=false}
 }
-const putExpense=(t,id,{cat,note,amount,fromSales,src})=>{if(amount)t.set(fs.doc('expenses/'+id),{date:today(),cat,note:note||'',amount,fromSales,src,undone:false,...stamp()})};
+const putExpense=(t,id,{cat,note,amount,fromSales,src,...more})=>{if(amount)t.set(fs.doc('expenses/'+id),{date:today(),cat,note:note||'',amount,fromSales,src,...more,undone:false,...stamp()})};
 function putAdvance(t,id,{emp,name,note,askedBy},amount,fromSales){
   t.set(fs.doc('cashAdvances/'+id),{emp,name,date:today(),amount,left:amount,open:true,undone:false,note:note||'',askedBy:askedBy||'',...stamp()});
   putExpense(t,id,{cat:'Cash advance',note:name+(note?', '+note:''),amount,fromSales,src:'advance'});
@@ -112,14 +112,15 @@ async function rejectCash(ev,id){
 
 /* ---------- expenses page ---------- */
 const rangeFrom=()=>RANGE==='today'?today():RANGE==='week'?wk()[0]:today().slice(0,8)+'01';
-function openExpenses(){watchCash();return C('expenses').where('date','>=',rangeFrom()).orderBy('date','desc').limit(500)}
+function openExpenses(){watchCash();watchBills();return C('expenses').where('date','>=',rangeFrom()).orderBy('date','desc').limit(500)}
 const setRange=r=>{RANGE=r;go('expenses')};
-const ownExp=e=>['manual','request'].includes(e.src)&&!e.undone; // the others are cancelled where they were made
+const ownExp=e=>['manual','request','bill'].includes(e.src)&&!e.undone; // the others are cancelled where they were made
 function expensesPage(){
   const by={},c=cashNowOr(),q=waiting(),L=[...D].sort((a,b)=>b.date.localeCompare(a.date)||(b.at?.toMillis?.()||9e15)-(a.at?.toMillis?.()||9e15));L.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.amount);
   return `<div class="hrp"><div class="page-head"><h2>Expenses <small>money that went out</small></h2><button class="p" onclick="expForm()">+ Add expense</button></div>
   <div class="grid"><div class="card"><span>Expenses today</span><b>${peso(total(D.filter(e=>e.date===today()),e=>e.amount))}</b></div><div class="card"><span>${c?.shut?'Left in the drawer':'Cash on hand now'}</span><b>${c?peso(c.left):'…'}</b></div><div class="card"><span>Waiting for approval</span><b>${q.length}</b></div></div>
   ${CASH?.error?`<div class="note no" role="alert">Cash on hand could not be loaded: ${esc(CASH.error)}</div>`:''}${q.length?`<div class="card"><h3 style="margin:0 0 10px">Waiting for approval</h3>${q.map(reqRow).join('')}</div>`:''}
+  ${billsCard()}
   <div class="card w"><div class="bar"><div class="seg">${[['today','Today'],['week','This week'],['month','This month']].map(([k,n])=>`<button aria-pressed="${RANGE===k}" onclick="setRange('${k}')">${n}</button>`).join('')}</div></div><p class="sums"><span>Total <b>${peso(total(L,e=>e.amount))}</b></span>${Object.entries(by).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span>${esc(k)} <b>${peso(v)}</b></span>`).join('')}</p>
   <table><thead><tr><th>Date<th>Category<th>Details<th>Recorded by<th class="r">From daily sales<th class="r">Other cash<th class="r">Amount<th>Actions</tr></thead><tbody>${L.map(e=>`<tr><td>${niceDate(e.date)}<td><b>${esc(e.cat)}</b><td>${esc(e.note||'—')}${e.undone&&!e.rev?' <span class="tag no">Cancelled</span>':''}<td>${esc(e.byName)}<td class="r">${peso(e.fromSales)}<td class="r">${e.amount-e.fromSales?peso(e.amount-e.fromSales):'—'}<td class="r"><b>${peso(e.amount)}</b><td>${ownExp(e)?`<button onclick="cancelExp('${e.id}')">Cancel</button>`:''}</tr>`).join('')||'<tr><td colspan="8" class="empty">No expenses in this period.</tr>'}</tbody></table>${D.length===500?'<p class="sub">Only the latest 500 are shown.</p>':''}</div></div>`;
 }
@@ -130,11 +131,11 @@ async function saveExp(ev,id){
 }
 async function cancelExp(id){
   if(!await needCash())return;const e=D.find(x=>x.id===id);
-  if(e)hrModal(`<h3>Cancel this expense?</h3><p>${esc(e.cat)}, ${peso(e.amount)}. An opposite entry is added today, and ${peso(e.fromSales)} goes back to cash on hand.</p><form onsubmit="cancelExpNow(event,'${id}')"><div class="f"><label>Reason<input id="xW" required></label></div>${hrEnd('Cancel expense','Keep it')}</form>`);
+  if(e)hrModal(`<h3>Cancel this expense?</h3><p>${esc(e.cat)}, ${peso(e.amount)}. An opposite entry is added today, and ${peso(e.fromSales)} goes back to cash on hand.${e.bill?billBack(BILLS?.[e.bill],e)?` The bill for ${monthName(e.month)} becomes unpaid again.`:' The monthly bill stays as it is, because it was removed, changed, or paid for a later month.':''}</p><form onsubmit="cancelExpNow(event,'${id}')"><div class="f"><label>Reason<input id="xW" required></label></div>${hrEnd('Cancel expense','Keep it')}</form>`);
 }
 async function cancelExpNow(ev,id){
   ev.preventDefault();const why=$('#xW').value.trim();if(!why)return uiAlert('A reason is required.');
-  await spendTx('Expense cancelled.',[],async t=>{const o=await t.get(fs.doc('expenses/'+id));putReverse(t,o);aud(t,'EXPENSE_CANCEL','expenses',id,{cat:o.data().cat,note:o.data().note,amount:o.data().amount},null,why)});
+  await spendTx('Expense cancelled.',[],async t=>{const o=await t.get(fs.doc('expenses/'+id)),x=o.data(),back=x?.bill&&billBack((await t.get(billsRef())).data()?.list?.[x.bill],x);putReverse(t,o);if(back)putBill(t,x.bill,{next:x.month});aud(t,'EXPENSE_CANCEL','expenses',id,{cat:o.data().cat,note:o.data().note,amount:o.data().amount},null,why)});
 }
 
 /* ---------- daily sales: cash on hand and closing ---------- */

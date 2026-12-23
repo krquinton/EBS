@@ -38,6 +38,11 @@ service cloud.firestore {
       allow read: if can('analytics');
       allow create, update: if can('price') && mine() && request.resource.data.minUp is number && request.resource.data.minUp >= 0 && request.resource.data.minUp <= 1000;
     }
+    // The monthly bills on the Expenses page, all in one record.
+    match /meta/bills {
+      allow read: if can('expenses');
+      allow create, update: if can('expenses') && mine() && request.resource.data.list is map;
+    }
     match /requests/{uid} {
       allow read, delete: if sup();
       allow create, update: if request.auth != null && (request.auth.uid == uid || sup());
