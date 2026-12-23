@@ -420,3 +420,13 @@ button.del:hover:not(:disabled){background:#fdf0f2;color:var(--r);border-color:v
 .wipe .detail-actions{display:flex;justify-content:flex-end;margin-top:16px}
 .wipes .sub{white-space:normal;line-height:1.5}
 .wipes .muted{color:var(--m)}
+
+/* ---------- checking accounts ---------- */
+.hrp .accts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;margin-bottom:16px}.hrp .acct{margin:0}.hrp .acct h3{margin:0 0 4px}
+.hrp .acct .big{display:block;font:700 30px/1.25 'Manrope',sans-serif;letter-spacing:-.04em;margin:2px 0 12px}
+.hrp .acct dl{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin:0;font-size:13px}.hrp .acct dt{color:var(--m)}.hrp .acct dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.hrp .acct .t{border-top:1px solid var(--b);padding-top:7px;font-weight:700;color:var(--t)}
+.hrp .wknav .seg{margin-left:auto}.hrp .wknav .seg button{min-height:0}.hrp .sums{align-items:center}
+.hrp .reg td{vertical-align:top}.hrp .reg td,.hrp .reg th{padding-left:9px;padding-right:9px}.hrp .reg .tag{white-space:nowrap}.hrp .reg .acts button{margin:0 4px 4px 0}
+.hrp .reg .void td{color:var(--m)}.hrp .reg .void .amt{text-decoration:line-through}.hrp .reg .later td{background:#fafaff}
+.pick{display:grid;gap:8px;margin:0 0 12px}.f .pick{grid-column:1/-1}#md .pick label{display:flex;flex-direction:row;gap:12px;align-items:center;border:1px solid var(--b);border-radius:12px;padding:10px 14px;cursor:pointer;color:var(--t);font-size:14px}#md .pick label:has(:checked){border-color:var(--p);background:var(--pl)}#md .pick input{width:20px;height:20px;min-height:0;padding:0;accent-color:var(--p);flex:none}.pick span{flex:1}.pick small{display:block}
+#kF{margin-bottom:12px}
