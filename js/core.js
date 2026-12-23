@@ -50,6 +50,9 @@ const ours=i=>stk(i)-(P[i]?.owe||0); // on the shelf minus what we must give bac
 const owned=i=>ours(i)+(P[i]?.lent||0); // includes items lent out; stock value uses this
 // base = latest supplier price, for display and prefill. cost = weighted average, which profit uses so older stock keeps its own cost.
 const basePrice=p=>p?.base??p?.cost??0;
+// A special order is bought once. It is done when it arrived (a restock sets base) and nothing is left, owed or lent.
+const specialDone=p=>!!p.special&&p.base!=null&&!p.stock&&!p.owe&&!p.lent;
+const specialTag=p=>p.special?' <span class="tag">Special order</span>':'';
 const PRICE_CHIP_DAYS=14;
 const priceUpdated=(p,now=today())=>!!p.priceAt&&(Date.parse(now)-Date.parse(p.priceAt))/864e5<PRICE_CHIP_DAYS;
 const fmtTin=v=>{const d=String(v||'').replace(/\D/g,'');return[d.slice(0,3),d.slice(3,6),d.slice(6,9),d.slice(9)].filter(Boolean).join('-')};

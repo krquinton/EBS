@@ -252,6 +252,13 @@ nav,.nav-g{gap:2px}
 /* Second line under a price */
 .sub{display:block;color:var(--m);font-size:12px;white-space:nowrap}
 
+/* Icon buttons: the label shows above on hover or focus */
+td .icon-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;vertical-align:middle}
+.icon-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn span{position:absolute;right:0;bottom:calc(100% + 6px);padding:6px 10px;border-radius:8px;background:#27263b;color:#fff;font-size:12px;font-weight:500;white-space:nowrap;opacity:0;pointer-events:none}
+.icon-btn:hover span,.icon-btn:focus-visible span{opacity:1}
+@media(max-width:800px){td .icon-btn{width:44px;height:44px}}
+
 /* Restock actions */
 button.g{color:#18855f;border-color:#18855f}
 button.g:hover:not(:disabled){background:#eaf7f1;color:#13704f;border-color:#13704f}
@@ -341,6 +348,7 @@ td.r .tag{white-space:nowrap}
 .anl .hbar{display:grid;grid-template-columns:minmax(96px,150px) 1fr auto;gap:12px;align-items:center;padding:7px 0}
 .anl .hbar div{height:14px;border-radius:4px;background:#efeef7}.anl .hbar i{display:block;height:100%;border-radius:4px;background:var(--p)}
 .anl .hbar b,.anl td.r{font-variant-numeric:tabular-nums}
+.anl .set{margin:0 0 14px}.anl .min{white-space:nowrap}.anl .w+.mute{margin-top:14px}
 .anl .iss{border-top:1px solid var(--b)}.anl .iss summary{display:grid;grid-template-columns:88px 1fr auto;gap:12px;align-items:center;padding:15px 4px;cursor:pointer;list-style:none}
 .anl .iss summary::-webkit-details-marker{display:none}.anl .iss summary b{font-weight:600}.anl .iss .amt{font-weight:700;white-space:nowrap}
 .anl .iss summary:focus-visible{outline:2px solid var(--p);border-radius:8px}.anl .iss .tag{justify-self:start}
