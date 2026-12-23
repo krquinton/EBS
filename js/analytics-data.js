@@ -7,8 +7,8 @@ const anlMs=v=>v?.toMillis?.()??0; // 0 = still waiting to sync
 const anlHash=s=>{let h=5381;for(const c of s)h=(h*33^c.codePointAt(0))>>>0;return h.toString(36)};
 const ANL_SLIM={
  sales:s=>({date:s.date,customer:s.customer||'',customerId:s.customerId||'',mode:s.mode,dr:s.dr||'',total:s.total||0,paid:s.paid||0,adj:s.adj||0,open:!!s.open,rev:!!s.rev,deleted:!!s.deleted,by:s.by,byName:s.byName||'',lines:(s.lines||[]).map(l=>({pid:l.pid,name:l.name,qty:l.qty,price:l.price,cost:l.cost||0}))}),
- payments:p=>({sale:p.sale,customer:p.customer||'',amount:p.amount,method:p.method||'',date:p.date,by:p.by,byName:p.byName||''}),
- returns:r=>({sale:r.sale,customer:r.customer||'',amount:r.amount||0,cogs:r.cogs||0,date:r.date,by:r.by,byName:r.byName||'',lines:(r.lines||[]).map(l=>({pid:l.pid,qty:l.qty}))}),
+ payments:p=>({cancelled:!!p.cancelled,sale:p.sale,customer:p.customer||'',amount:p.amount,method:p.method||'',date:p.date,by:p.by,byName:p.byName||''}),
+ returns:r=>({cancelled:!!r.cancelled,sale:r.sale,customer:r.customer||'',amount:r.amount||0,cogs:r.cogs||0,date:r.date,by:r.by,byName:r.byName||'',lines:(r.lines||[]).map(l=>({pid:l.pid,qty:l.qty}))}),
  auditLogs:a=>({action:a.action,entity:a.entity,eid:a.eid||'',before:anlFields(a.before),after:anlFields(a.after),reason:a.reason||'',by:a.by,byName:a.byName||''}),
  restocks:r=>({supplier:r.supplier||'',total:r.total||0,n:(r.lines||[]).length,by:r.by,byName:r.byName||''}),
  checks:c=>({on:c.on,byName:c.byName||''})
@@ -34,7 +34,8 @@ async function anlSync(A,now=Date.now()){
   }
   names.forEach(n=>Object.assign(A[n],got[n]));
   const drop=(n,old)=>Object.keys(A[n]).forEach(k=>{if(old(A[n][k]))delete A[n][k]}),ago=d=>now-d*864e5;
-  drop('sales',s=>s.date<from&&!s.open);drop('payments',p=>p.date<from);drop('returns',r=>r.date<from);
+  const gone=x=>x.date<from||x.cancelled||A.sales[x.sale]?.deleted; // a cancelled record keeps its old time, so only its sale is read again
+  drop('payments',gone);drop('returns',gone);drop('sales',s=>s.date<from&&!s.open);
   drop('auditLogs',l=>l.at&&l.at<ago(9));drop('restocks',l=>l.at&&l.at<ago(9));drop('checks',c=>c.at&&c.at<ago(ANL_DAYS));
   A.last=last;A.synced=now;return A;
 }

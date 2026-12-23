@@ -3,8 +3,8 @@ let K=null;
 const blank=n=>[...Array(n)].map(()=>({pid:'',qty:'',price:'',np:''})),mq=r=>parseInt(r.qty)||0;
 const opts=v=>'<option value="">Select item</option>'+ids().filter(i=>P[i].active!==false).map(i=>`<option value="${i}" ${i===v?'selected':''}>${esc(P[i].name)}</option>`).join('');
 const mh=(k,t)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><button onclick="closeM()">◀ Close</button><div class="mh ${k}">${t}</div></div>`;
-function openM(k){K=k;selectedCustomer=null;customerCache=[];accountCache=[];supplierCache=[];R=blank(10);$('#md').innerHTML=k==='s'?saleForm():restForm();$('#md').classList.add('on');document.body.style.overflow='hidden';drawRows();if(k!=='s')loadSupplierOptions()}
-function closeM(){K=null;$('#md').classList.remove('on');$('#md').innerHTML='';document.body.style.overflow='';if(me)soft()} // soft() waits while a modal is open, so catch up here
+function openM(k){K=k;EDIT=null;selectedCustomer=null;customerCache=[];accountCache=[];supplierCache=[];R=blank(10);$('#md').innerHTML=k==='s'?saleForm():restForm();$('#md').classList.add('on');document.body.style.overflow='hidden';drawRows();if(k!=='s')loadSupplierOptions()}
+function closeM(){K=null;EDIT=null;$('#md').classList.remove('on');$('#md').innerHTML='';document.body.style.overflow='';if(me)soft()} // soft() waits while a modal is open, so catch up here
 function openAdd(title,fields,save,hint='',label=title){
   K='a';$('#md').innerHTML=`<div class="mbox modal-form add-form" role="dialog" aria-modal="true" aria-labelledby="addTitle"><div class="detail-head"><h2 id="addTitle">${title}</h2><button type="button" onclick="closeM()">Close</button></div><form onsubmit="submitAdd(event,${save})"><div class="f">${fields}</div>${hint?`<p>${hint}</p>`:''}<div class="detail-actions"><button type="button" onclick="closeM()">Cancel</button><button class="p" id="addSave">${label}</button></div></form></div>`;
   $('#md').classList.add('on');$('.add-form').querySelector('input,select').focus();
@@ -17,12 +17,12 @@ function drawRows(){
   <td><div class="item-search"><input type="text" autocomplete="off" placeholder="Type item name…" value="${esc(r.pid?(P[r.pid]?.name||''):(r.search||''))}" oninput="searchItem(${i},this.value)" aria-label="Search item"><div class="item-suggestions" id="suggest${i}" hidden></div></div>${s?`<div class="lent" id="ln${i}"></div>`:''}
   ${b?`${K==='in'?`<td><input type="number" min="0.01" step="0.01" value="${r.lp||''}" placeholder="If known" aria-label="Lender's price each" oninput="setR(${i},'lp',this.value)">`:''}<td class="r" style="width:110px" id="rs${i}"></tr>`:`${s?`<td class="r" style="width:110px">${r.pid?peso(basePrice(P[r.pid])):''}<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">`
      :`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">${can('price')?`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.np||''}" placeholder="${r.pid?'Now '+pe(P[r.pid].price||0):''}" aria-label="New selling price" oninput="setR(${i},'np',this.value)">`:''}`}
-  <td class="r" style="width:110px" id="lt${i}">${s?'<td class="r" style="width:110px" id="rs'+i+'">':''}</tr>`}`).join('');
+  <td class="r" style="width:110px" id="lt${i}">${s?'<td class="r" style="width:110px" id="rs'+i+'">':''}${EDIT?`<td class="x"><button type="button" onclick="dropRow(${i})" aria-label="Remove ${esc(P[r.pid]?.name||'empty row')}">Remove</button>`:''}</tr>`}`).join('');
   tot();
 }
 function tot(){
   const s=K==='s',b=K==='in'||K==='out';let t=0;
-  R.forEach((r,i)=>{const v=toC(r.price)*mq(r);t+=v;if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?stk(r.pid):'';e.style.color=r.pid&&mq(r)>stk(r.pid)&&K!=='in'?'var(--r)':''}const n=$('#ln'+i);if(n)n.innerHTML=lentNote(r)});
+  R.forEach((r,i)=>{const v=toC(r.price)*mq(r);t+=v;if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?stk(r.pid):'';e.style.color=r.pid&&mq(r)>stk(r.pid)+(EDIT?.lines.find(l=>l.pid===r.pid)?.qty||0)&&K!=='in'?'var(--r)':''}const n=$('#ln'+i);if(n)n.innerHTML=lentNote(r)});
   if(b)return;
   if(!s){$('#sub').textContent=peso(t);t+=toC($('#r_other').value)+toC($('#r_del').value)}
   $('#tot').textContent=peso(t);
@@ -91,12 +91,12 @@ async function postSale(){
 
 /* ---------- daily sales ---------- */
 function dailySales(){
- const d=today(),rows=D.filter(s=>s.date===d&&!s.rev),posted=rows.filter(s=>!['Borrow','Lost'].includes(s.mode));
+ const d=today(),rows=D.filter(s=>s.date===d&&!s.rev).sort(lastFirst),posted=rows.filter(s=>!['Borrow','Lost'].includes(s.mode));
  const total=posted.reduce((n,s)=>n+(s.total||0),0),cash=rows.filter(s=>s.mode==='Cash').reduce((n,s)=>n+(s.total||0),0),check=rows.filter(s=>s.mode==='Check').reduce((n,s)=>n+(s.total||0),0),charge=rows.filter(s=>s.mode==='Charge').reduce((n,s)=>n+(s.total||0),0);
  return `<div class="detail-head" style="margin-bottom:18px"><div><h2 style="margin-bottom:5px">Daily Sales</h2><small style="color:var(--m)">Today's transactions · ${d}</small></div><div class="detail-actions"><button class="p" onclick="openM('s')">＋ Record Sales</button><button onclick="expSales()">Export CSV</button></div></div>
  <div class="grid"><div class="card"><span>Total Sales Today</span><b>${peso(total)}</b></div><div class="card"><span>Transactions</span><b>${rows.length}</b></div><div class="card"><span>Cash</span><b>${peso(cash)}</b></div><div class="card"><span>Check</span><b>${peso(check)}</b></div><div class="card"><span>Charge</span><b>${peso(charge)}</b></div></div>
  ${cashBox()}
- <div class="card w"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><h3 style="margin:0">Today's Transactions</h3><span class="tag">${rows.length} records</span></div><table><thead><tr><th>Time / Date</th><th>DR No.</th><th>Customer</th><th>Account</th><th>Payment</th><th class="r">Amount</th><th>Encoder</th><th>Actions</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${esc(s.date||d)}</td><td>${esc(s.dr||'—')}</td><td>${esc(s.customer||'—')}</td><td>${esc(s.account||'—')}</td><td><span class="tag ${s.mode==='Charge'?'lo':s.mode==='Cash'?'ok':''}">${esc(s.mode||'—')}</span></td><td class="r"><b>${peso(s.total||0)}</b></td><td>${esc(s.byName||'—')}</td><td><button onclick="viewSale('${s.id}')">View</button> <button onclick="printDR('${s.id}')">Print</button></td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--m)">No sales transactions recorded today.</td></tr>'}</tbody></table></div>`;
+ <div class="card w"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><h3 style="margin:0">Today's Transactions</h3><span class="tag">${rows.length} records</span></div><table><thead><tr><th>Time / Date</th><th>DR No.</th><th>Customer</th><th>Account</th><th>Payment</th><th class="r">Amount</th><th>Encoder</th><th>Actions</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${clock(s.at)}<small class="sub">${niceDate(s.date)}</small></td><td>${esc(s.dr||'—')}</td><td>${esc(s.customer||'—')}</td><td>${esc(s.account||'—')}</td><td><span class="tag ${s.mode==='Charge'?'lo':s.mode==='Cash'?'ok':''}">${esc(s.mode||'—')}</span></td><td class="r"><b>${peso(s.total||0)}</b></td><td>${esc(s.byName||'—')}</td><td><button onclick="viewSale('${s.id}')">View</button> <button onclick="printDR('${s.id}')">Print</button> ${saleActions(s)}</td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--m)">No sales transactions recorded today.</td></tr>'}</tbody></table></div>`;
 }
 function viewSale(id){const s=D.find(x=>x.id===id);if(!s)return;$('#md').innerHTML=`<div class="mbox"><div class="detail-head"><div><span class="tag">TRANSACTION DETAILS</span><h2 style="margin:8px 0">DR ${esc(s.dr||'—')}</h2><div style="color:var(--m)">${esc(s.date||'')} · ${esc(s.customer||'')} · ${esc(s.mode||'')}</div></div><button onclick="closeM()">Close</button></div><div class="summary-grid"><div class="summary-box"><span>Total</span><b>${peso(s.total||0)}</b></div><div class="summary-box"><span>Paid</span><b>${peso(s.paid||0)}</b></div><div class="summary-box"><span>Balance</span><b>${peso(Math.max(0,(s.total||0)-(s.paid||0)-(s.adj||0)))}</b></div></div><div class="card w"><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Line Total</th></tr></thead><tbody>${(s.lines||[]).map(l=>`<tr><td>${esc(l.name||P[l.pid]?.name||'Item')}</td><td class="r">${l.qty||0}</td><td class="r">${peso(l.price||0)}</td><td class="r">${peso((l.qty||0)*(l.price||0))}</td></tr>`).join('')}</tbody></table></div><div style="display:flex;justify-content:flex-end;gap:8px"><button onclick="printDR('${s.id}')">Print Receipt</button><button class="p" onclick="closeM()">Done</button></div></div>`;$('#md').classList.add('on');}
 
@@ -104,16 +104,112 @@ function viewSale(id){const s=D.find(x=>x.id===id);if(!s)return;$('#md').innerHT
 function sales(){
   return `<h2>Sales Records <small>latest 200</small></h2><div class="card w"><input id="q" placeholder="Search DR / customer / PO / SI" oninput="filt()" style="margin-bottom:8px"> <button onclick="expSales()">Export CSV</button>
   <table><thead><tr><th>Date<th>DR<th>Customer<th>PO<th>SI<th>Mode<th class="r">Total<th>By<th></tr></thead><tbody id="tb">
-  ${D.filter(s=>!s.deleted).map(s=>`<tr><td>${esc(s.date)}<td>${esc(s.dr)}<td>${esc(s.customer)}<td>${esc(s.po)}<td>${esc(s.si)}<td>${s.mode}${s.rev?' <span class="tag no" title="'+esc(s.rev.reason)+'">VOIDED</span>':''}${s.negReason?' <span class="tag lo" title="'+esc(s.negReason)+'">neg stock</span>':''}${s._p?' <span class="tag">pending sync</span>':''}${s.adj?' <span class="tag lo">returns</span>':''}<td class="r">${peso(s.total)}<td>${esc(s.byName)}<td><button onclick="printDR('${s.id}')">Print</button> ${can('sales')&&!s.rev&&['Cash','Check','Charge'].includes(s.mode)?`<button onclick="openRet('${s.id}')">Return</button>`:''} ${!s.rev&&!s.deleted&&can('saleAdmin')?`<button onclick="editSale('${s.id}')">Edit</button> <button onclick="voidSale('${s.id}')">Reverse</button> <button onclick="deleteSale('${s.id}')">Delete</button>`:''}${s.deleted?' <span class="tag no">DELETED</span>':''}</tr>`).join('')}</tbody></table></div>`;
+  ${D.filter(s=>!s.deleted).sort((a,b)=>b.date.localeCompare(a.date)||lastFirst(a,b)).map(s=>`<tr><td>${esc(s.date)}<td>${esc(s.dr)}<td>${esc(s.customer)}<td>${esc(s.po)}<td>${esc(s.si)}<td>${s.mode}${s.rev?' <span class="tag no" title="'+esc(s.rev.reason)+'">VOIDED</span>':''}${s.negReason?' <span class="tag lo" title="'+esc(s.negReason)+'">neg stock</span>':''}${s._p?' <span class="tag">pending sync</span>':''}${s.adj?' <span class="tag lo">returns</span>':''}<td class="r">${peso(s.total)}<td>${esc(s.byName)}<td><button onclick="printDR('${s.id}')">Print</button> ${can('sales')&&!s.rev&&['Cash','Check','Charge'].includes(s.mode)?`<button onclick="openRet('${s.id}')">Return</button>`:''} ${!s.rev&&!s.deleted&&can('saleAdmin')?`<button onclick="voidSale('${s.id}')">Reverse</button> ${saleActions(s)}`:''}${s.deleted?' <span class="tag no">DELETED</span>':''}</tr>`).join('')}</tbody></table></div>`;
 }
-function editSale(id){const s=D.find(x=>x.id===id);if(!s||s.rev||s.deleted)return uiAlert('This transaction cannot be edited.');if(s.borrow)return uiAlert('This payment came from the Borrow page. Reverse it here, then settle the item again.');const lines=(s.lines||[]).map((l,i)=>`<tr><td><select class="es_pid">${opts(l.pid)}</select></td><td><input class="es_qty" type="number" min="1" step="1" value="${l.qty||1}"></td><td><input class="es_price" type="number" min="0" step="0.01" value="${pe(l.price||0)}"></td></tr>`).join('');$('#md').innerHTML=`<div class="mbox modal-form"><div class="detail-head"><div><span class="tag">EDIT SALES RECORD</span><h2>DR ${esc(s.dr||'—')}</h2></div><button onclick="closeM()">Close</button></div><form onsubmit="saveSaleEdit(event,'${id}')"><div class="f"><label>Date<input id="es_date" type="date" value="${esc(s.date||today())}" required></label><label>Customer<input id="es_customer" value="${esc(s.customer||'')}" required></label><label>Account<input id="es_account" value="${esc(s.account||'')}"></label><label>Payment mode<select id="es_mode">${(s.mode==='Borrow'?[...MODES,'Borrow']:MODES).map(m=>`<option ${m===s.mode?'selected':''}>${m}</option>`).join('')}</select></label><label>DR Number<input id="es_dr" value="${esc(s.dr||'')}"></label><label>PO Number<input id="es_po" value="${esc(s.po||'')}"></label><label>SI Number<input id="es_si" value="${esc(s.si||'')}"></label><label>Notes<input id="es_notes" value="${esc(s.notes||'')}"></label></div><h3>Items</h3><div class="w"><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price (₱)</th></tr></thead><tbody id="es_lines">${lines}</tbody></table></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" onclick="addSaleEditLine()">+ Add item</button><button class="p">Save Changes</button></div></form></div>`;$('#md').classList.add('on')}
-function addSaleEditLine(){const tr=document.createElement('tr');tr.innerHTML=`<td><select class="es_pid">${opts('')}</select></td><td><input class="es_qty" type="number" min="1" step="1" value="1"></td><td><input class="es_price" type="number" min="0" step="0.01" value="0"></td>`;$('#es_lines').appendChild(tr)}
-async function saveSaleEdit(e,id){e.preventDefault();const old=D.find(x=>x.id===id);if(!old||old.rev||old.deleted)return;const rows=[...document.querySelectorAll('#es_lines tr')],lines=rows.map(tr=>{const pid=tr.querySelector('.es_pid').value,qty=parseInt(tr.querySelector('.es_qty').value)||0,price=toC(tr.querySelector('.es_price').value);return pid?{pid,name:P[pid]?.name||'Item',qty,price,cost:(old.lines||[]).find(l=>l.pid===pid)?.cost??P[pid]?.cost??0}:null}).filter(Boolean);if(!lines.length||lines.some(l=>l.qty<1||l.price<0))return uiAlert('Add valid items, quantities, and prices.');if(new Set(lines.map(l=>l.pid)).size!==lines.length)return uiAlert('Each item should appear only once; combine quantities.');if(old.paid>0||old.adj||Object.values(old.ret||{}).some(v=>v>0)){if(lines.reduce((n,l)=>n+l.qty*l.price,0)<(old.paid||0))return uiAlert('New total cannot be less than the amount already paid.');}
-const total=lines.reduce((n,l)=>n+l.qty*l.price,0),date=$('#es_date').value||today(),mode=$('#es_mode').value;if(!await uiConfirm(`Save changes to DR ${old.dr||'—'}? Total: ${peso(total)}`))return;const bt=fs.batch(),oldQty={},newQty={};(old.lines||[]).forEach(l=>oldQty[l.pid]=(oldQty[l.pid]||0)+(l.qty||0));lines.forEach(l=>newQty[l.pid]=(newQty[l.pid]||0)+l.qty);const all=new Set([...Object.keys(oldQty),...Object.keys(newQty)]);for(const pid of all){const delta=(oldQty[pid]||0)-(newQty[pid]||0);if(delta){bt.update(fs.doc('products/'+pid),{stock:inc(delta)});bt.set(nid('movements'),{pid,qty:delta,type:'SALE_EDIT_ADJUSTMENT',ref:id,date,by:me.uid,byName:me.name,cost:P[pid]?.cost||0,at:TS})}}
-const after={date,customer:$('#es_customer').value.trim(),account:$('#es_account').value.trim(),mode,dr:$('#es_dr').value.trim(),po:$('#es_po').value.trim(),si:$('#es_si').value.trim(),notes:$('#es_notes').value.trim(),lines,total,open:mode==='Charge'&&Math.max(0,total-(old.paid||0)-(old.adj||0))>0,borrowOpen:mode==='Borrow'};
-if(after.customer!==old.customer){after.customerId=await customerIdByName(after.customer);after.accountId=''}else if(after.account!==(old.account||''))after.accountId='';
-bt.update(fs.doc('sales/'+id),after);aud(bt,'SALE_EDIT','sales',id,{date:old.date,total:old.total,lines:old.lines},{date,total,lines},'');if(await send(bt,'Sales record updated successfully.'))closeM()}
-async function deleteSale(id){const s=D.find(x=>x.id===id);if(!s||s.deleted||s.rev)return;if(s.borrow)return uiAlert('This payment came from the Borrow page. Use Reverse instead.');if((s.paid||0)>0||s.adj||Object.values(s.ret||{}).some(v=>v>0))return uiAlert('Cannot delete a transaction with payments or returns. Use Reverse if you need to cancel it.');if(!await uiConfirm(`Permanently remove the sales record DR ${s.dr||'—'}? Inventory will be returned and a stock-ledger adjustment will be retained.`))return;const bt=fs.batch(),date=today();(s.lines||[]).forEach(l=>{bt.update(fs.doc('products/'+l.pid),{stock:inc(l.qty||0)});bt.set(nid('movements'),{pid:l.pid,qty:l.qty||0,type:'SALE_DELETE_ADJUSTMENT',ref:id,date,by:me.uid,byName:me.name,cost:l.cost||0,at:TS})});bt.update(fs.doc('sales/'+id),{deleted:true,open:false,borrowOpen:false,deletedAt:TS,deletedBy:me.uid});aud(bt,'SALE_DELETE','sales',id,{deleted:false},{deleted:true},'');send(bt,'Sales record deleted; inventory and ledger were adjusted.')}
+
+/* ---------- edit and delete a sale ---------- */
+let EDIT=null,DEL=null; // EDIT = the sale as it was when the form opened; DEL = the sale to delete with its payments and returns
+const lastFirst=(a,b)=>(b.at?.toMillis?.()??9e15)-(a.at?.toMillis?.()??9e15); // no time yet = just saved
+const clock=t=>t?.toDate?t.toDate().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'}):'Saving…';
+const saleActions=s=>can('saleAdmin')&&!s.rev&&!s.borrow?`<button onclick="editSale('${s.id}')">Edit</button> <button onclick="deleteSale('${s.id}')">Delete</button>`:'';
+const backQty=(s,pid)=>((s.rtn||{})[pid]||0)+((s.ret||{})[pid]||0); // pieces the customer already returned
+const paidOf=s=>s.mode==='Charge'?s.paid||0:0; // only credit has payment records
+const saleCash=s=>s.mode==='Cash'&&!s.rev&&!s.deleted?s.total||0:0;
+const editCashDays=(a,b)=>{const x=saleCash(a),y=saleCash(b);return x===y&&(a.date===b.date||!x)?[]:[...(x?[a.date]:[]),...(y?[b.date]:[])]};
+const saleSig=s=>JSON.stringify([s.date,s.mode,s.total,s.paid||0,s.adj||0,!!s.rev,s.lines.map(l=>[l.pid,l.qty,l.price,backQty(s,l.pid)])]);
+const SALE_MOVED='This sale was changed on another device. Close this window and open it again.';
+// Money of a closed day was already counted. Returns null after saying why, or the last closing before today.
+async function cashFree(dates){
+  if(!dates.length)return{};
+  if(!navigator.onLine){uiAlert('This changes cash, so it needs an internet connection.');return null}
+  let days;try{days=(await C('cashDays').orderBy('date','desc').limit(2).get({source:'server'})).docs.map(d=>d.data().date)}catch(e){uiAlert('The closed days could not be checked: '+e.message);return null}
+  const day=today(),last=days.find(d=>d<day),old=dates.find(d=>last&&d<=last);
+  if(old){uiAlert(`The cash of ${shortDay(old)} was already counted and closed, so it cannot be changed.`);return null}
+  if(days.includes(day)){uiAlert('Today is already closed. Reopen it in Daily Sales first.');return null}
+  return{last};
+}
+function editSale(id){
+  const s=D.find(x=>x.id===id);if(!s||s.rev||s.deleted)return uiAlert('This transaction cannot be edited.');
+  if(s.borrow)return uiAlert('This payment came from the Borrow page. Reverse it here, then settle the item again.');
+  const f=(k,label,v,more='')=>`<label>${label}<input id="es_${k}" value="${esc(v||'')}" ${more}></label>`,fixed=paidOf(s)>0||s.adj||s.lines.some(l=>backQty(s,l.pid));
+  K='s';EDIT=s;R=s.lines.map(l=>({pid:l.pid,qty:l.qty,price:pe(l.price||0),np:''}));
+  $('#md').innerHTML=`<div class="mbox entry" role="dialog" aria-modal="true" aria-label="Edit sale">${mh('s','EDIT SALE')}<div class="sec">DR ${esc(s.dr||'—')}, recorded by ${esc(s.byName||'—')}</div><div class="f4">
+  ${f('date','Date',s.date,'type="date" required')}${f('customer','Customer',s.customer)}${f('account','Account',s.account)}
+  <label>Mode of payment<select id="es_mode" ${fixed?'disabled title="A payment or return is already recorded"':''}>${(s.mode==='Borrow'?[...MODES,'Borrow']:MODES).map(m=>`<option ${m===s.mode?'selected':''}>${m}</option>`).join('')}</select></label>
+  ${f('dr','DR Number',s.dr)}${f('po','PO Number',s.po)}${f('si','SI Number',s.si)}${f('notes','Notes',s.notes)}</div>
+  <div class="w"><table class="mt s"><thead><tr><th>Quantity<th>Description<th>Base Price<th>Selling Price<th>Total Price<th class="g">Remaining Stock<th>Remove</tr></thead><tbody id="rows"></tbody></table></div>
+  <label class="why">Reason for the change<input id="es_why" placeholder="Required"></label>
+  <div class="entry-foot"><button onclick="addR(1)">+ Add item</button><span>Before: ${peso(s.total)} &nbsp; <b>TOTAL</b> &nbsp; <b id="tot"></b></span><button class="p" id="pb" onclick="saveSaleEdit()">Save changes</button></div></div>`;
+  $('#md').classList.add('on');document.body.style.overflow='hidden';drawRows();
+}
+function dropRow(i){
+  const n=backQty(EDIT,R[i].pid);if(n)return uiAlert(`${n} of ${P[R[i].pid]?.name||'this item'} was already returned, so it cannot be removed.`);
+  R.splice(i,1);if(!R.length)R=blank(1);drawRows();
+}
+async function saveSaleEdit(){
+  const s=EDIT,g=k=>$('#es_'+k).value.trim(),why=g('why'),mode=g('mode'),was=pid=>s.lines.find(l=>l.pid===pid);
+  if(R.some(r=>!r.pid&&(r.search||'').trim()))return uiAlert('Choose each item from the list, or remove its row.');
+  const lines=R.filter(r=>r.pid).map(r=>({pid:r.pid,name:P[r.pid]?.name||was(r.pid)?.name||'Item',qty:mq(r),price:toC(r.price),cost:was(r.pid)?.cost??P[r.pid]?.cost??0})),total=lines.reduce((n,l)=>n+l.qty*l.price,0),qty=pid=>lines.find(l=>l.pid===pid)?.qty||0;
+  if(!lines.length||lines.some(l=>!(l.qty>0)||!(l.price>=0)))return uiAlert('Check items, quantity, and price.');
+  if(new Set(lines.map(l=>l.pid)).size!==lines.length)return uiAlert('Each item should appear only once. Combine the quantities.');
+  if(!g('date')||!g('customer'))return uiAlert('Date and customer are required.');
+  if(mode==='Lost'&&!g('notes'))return uiAlert('A reason in Notes is required for Lost transactions.');
+  const short=s.lines.find(l=>qty(l.pid)<backQty(s,l.pid));if(short)return uiAlert(`${short.name}: ${backQty(s,short.pid)} already returned, so the quantity cannot be lower.`);
+  if(total<s.total&&total-(s.adj||0)<paidOf(s))return uiAlert(`The customer already paid ${peso(paidOf(s))}, so the total cannot be lower than that.`);
+  const after={date:g('date'),customer:g('customer'),account:g('account'),mode,dr:g('dr'),po:g('po'),si:g('si'),notes:g('notes'),lines,total};
+  const items=x=>JSON.stringify(x.map(l=>[l.pid,l.qty,l.price]));
+  if(items(lines)===items(s.lines)&&Object.keys(after).every(k=>k==='lines'||after[k]===(s[k]||(k==='total'?0:''))))return uiAlert('Nothing was changed.');
+  if(!why)return uiAlert('A reason for the change is required.');
+  if(!await cashFree(editCashDays(s,after)))return;
+  const over=lines.filter(l=>l.qty-(was(l.pid)?.qty||0)>Math.max(0,stk(l.pid)));
+  if(!await uiConfirm(`Save changes to DR ${s.dr||'—'}? Total: ${peso(s.total)} to ${peso(total)}.${over.length?'\nThis will exceed available stock: '+over.map(l=>l.name).join(', ')+'.':''}`))return;
+  if(over.length)after.negReason=why;
+  if(after.customer!==s.customer){after.customerId=await customerIdByName(after.customer);after.accountId=''}else if(after.account!==(s.account||''))after.accountId='';
+  after.open=mode==='Charge'&&total-(s.paid||0)-(s.adj||0)>0;after.borrowOpen=mode==='Borrow'&&!!s.borrowOpen;
+  const live=D.find(x=>x.id===s.id);if(EDIT!==s)return;if(!live||saleSig(live)!==saleSig(s))return uiAlert(SALE_MOVED);
+  const bt=fs.batch(),pick=x=>({dr:x.dr||'',customer:x.customer||'',mode:x.mode,date:x.date,total:x.total,lines:x.lines});
+  for(const pid of new Set([...s.lines,...lines].map(l=>l.pid))){
+    const back=s.lines.reduce((n,l)=>n+(l.pid===pid?l.qty:0),0)-qty(pid);if(!back)continue;
+    bt.update(fs.doc('products/'+pid),{stock:inc(back)});bt.set(nid('movements'),{pid,qty:back,type:'SALE_EDIT_ADJUSTMENT',ref:s.id,date:after.date,reason:why,cost:(was(pid)||lines.find(l=>l.pid===pid)).cost||0,...stamp()});
+  }
+  bt.update(fs.doc('sales/'+s.id),after);aud(bt,'SALE_EDIT','sales',s.id,pick(s),pick(after),why);
+  $('#pb').disabled=true;if(await send(bt,'Sale updated.'))closeM();else if($('#pb'))$('#pb').disabled=false;
+}
+async function deleteSale(id){
+  const s=D.find(x=>x.id===id);if(!s||s.deleted||s.rev)return;
+  if(s.borrow)return uiAlert('This payment came from the Borrow page. Use Reverse instead.');
+  if(!navigator.onLine)return uiAlert('Deleting a sale needs an internet connection.');
+  let pays=[],rets=[];
+  const docs=q=>q.get({source:'server'}).then(r=>r.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.sale===id&&!x.cancelled));
+  try{ // a return is never dated before its sale was recorded; live has no index on returns.sale
+    const made=s.at?.toMillis?new Date(s.at.toMillis()+288e5).toISOString().slice(0,10):today();
+    [pays,rets]=await Promise.all([s.paid>0?docs(C('payments').where('sale','==',id)):[],s.lines.some(l=>(s.rtn||{})[l.pid])?docs(C('returns').where('date','>=',made)):[]]);
+  }catch(e){return uiAlert('The payments and returns of this sale could not be loaded: '+e.message)}
+  const cash=[...(saleCash(s)?[[s.date,-s.total]]:[]),...pays.filter(p=>p.method==='Cash').map(p=>[p.date,-p.amount]),...rets.filter(r=>(r.mode||s.mode)==='Cash').map(r=>[r.date,r.amount])];
+  const free=await cashFree(cash.map(c=>c[0]));if(!free)return;
+  const move=cash.filter(([d])=>free.last?d>free.last:d===today()).reduce((n,c)=>n+c[1],0),row=(a,b)=>`<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`,part=(t,list)=>list.length?`<h4>${t}</h4><ul>${list.join('')}</ul>`:'';
+  DEL={s,pays,rets};
+  openAdd('Delete this sale?',`<div class="del"><p>DR ${esc(s.dr||'—')}, ${esc(s.customer)}, ${niceDate(s.date)}, ${esc(s.mode)}, <b>${peso(s.total)}</b></p>
+  ${part('Goes back to stock',s.lines.filter(l=>l.qty>backQty(s,l.pid)).map(l=>row(l.name,'+'+(l.qty-backQty(s,l.pid)))))}
+  ${part('Payments that will be cancelled',pays.map(p=>row(`${niceDate(p.date)}, ${p.method}`,peso(p.amount))))}
+  ${part('Returns that will be cancelled',rets.map(r=>row(`${niceDate(r.date)}, ${r.reason||'no reason'}`,peso(r.amount))))}
+  ${part('Cash on hand',move?[row(move<0?'Goes down by':'Goes up by',peso(Math.abs(move)))]:[])}
+  <p>It will no longer count in sales, balances and reports. The Audit Log keeps who deleted it and why.</p></div><label class="full">Reason for deleting<input id="dw" required></label>`,`confirmDelete`,'','Delete sale');
+  $('#dw').focus();
+}
+async function confirmDelete(){
+  const {s,pays,rets}=DEL,why=$('#dw').value.trim(),ref=fs.doc('sales/'+s.id),date=today();if(!why)return uiAlert('A reason is required.');
+  try{
+    await fs.runTransaction(async t=>{ // a payment saved while this window was open must not be left behind
+      const now=(await t.get(ref)).data();if(!now||now.deleted||saleSig(now)!==saleSig(s))throw Error(SALE_MOVED);
+      for(const l of s.lines){const n=l.qty-backQty(s,l.pid);if(n>0){t.update(fs.doc('products/'+l.pid),{stock:inc(n)});t.set(nid('movements'),{pid:l.pid,qty:n,type:'SALE_DELETE_ADJUSTMENT',ref:s.id,date,reason:why,cost:l.cost||0,...stamp()})}}
+      pays.forEach(p=>t.update(fs.doc('payments/'+p.id),{cancelled:true}));rets.forEach(r=>t.update(fs.doc('returns/'+r.id),{cancelled:true}));
+      t.update(ref,{deleted:true,open:false,borrowOpen:false,deletedAt:TS,deletedBy:me.uid});
+      aud(t,'SALE_DELETE','sales',s.id,{dr:s.dr||'',customer:s.customer,total:s.total,paid:s.paid||0,returned:s.adj||0},{deleted:true,payments:pays.length,returns:rets.length},why);
+    });
+  }catch(e){return uiAlert(e.code==='permission-denied'?'Not deleted. This account does not have permission, or the cash of that day is already closed.':'Not deleted. '+e.message)}
+  closeM();toast('Sale deleted. Stock and totals were adjusted.');
+}
 
 async function printDR(id){
   let s=D.find(x=>x.id===id); // on the Customers page D holds customers, so fetch the sale
