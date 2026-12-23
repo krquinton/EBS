@@ -60,17 +60,23 @@ service cloud.firestore {
     match /products/{id} {
       // Paying a partner store for borrowed items sets their cost: only the cost, and only while what we owe goes down.
       function paysBorrowed() { return can('sales') && changed().hasOnly(['owe','cost','oweAt','upAt']) && request.resource.data.owe >= 0 && request.resource.data.owe < resource.data.get('owe', 0); }
+      // Bought by the box, sold by the kilo: pack is the box, size is how many units are in it. Both or neither.
+      function packOk() {
+        let d = request.resource.data;
+        return (!('pack' in d) && !('size' in d)) || ('pack' in d && 'size' in d && d.pack is string && d.pack.size() > 0 && d.size is number && d.size > 0);
+      }
       allow read: if act();
-      allow create: if can('products') && request.resource.data.keys().hasAll(['name','price','cost','stock']);
+      allow create: if can('products') && request.resource.data.keys().hasAll(['name','price','cost','stock']) && packOk();
       // Each group of fields needs its own permission. Restock moves the average cost, so it may write cost.
-      allow update: if changed().hasOnly(['stock','owe','oweAt','lent','cost','base','price','priceWas','priceAt','name','sku','unit','restock','special','minUp','active','deletedAt','deletedBy','deleteReason','upAt'])
+      allow update: if changed().hasOnly(['stock','owe','oweAt','lent','cost','base','price','priceWas','priceAt','name','sku','unit','category','pack','size','restock','special','minUp','active','deletedAt','deletedBy','deleteReason','upAt'])
         && (!changed().hasAny(['upAt']) || (act() && request.resource.data.upAt == request.time)) // server time of the last change; apps without it are still accepted
         && (!changed().hasAny(['stock']) || can('sales') || can('restock') || can('count') || can('saleAdmin') || can('reverse'))
         && (!changed().hasAny(['cost','base']) || can('cost') || can('restock') || can('reverse') || paysBorrowed())
         && (!changed().hasAny(['owe','oweAt','lent']) || can('sales') || can('saleAdmin'))
         && (!changed().hasAny(['price','priceWas','priceAt']) || can('price') || can('reverse'))
         && (!changed().hasAny(['minUp']) || can('price'))
-        && (!changed().hasAny(['name','sku','unit','restock','special']) || can('products'))
+        && (!changed().hasAny(['name','sku','unit','category','pack','size','restock','special']) || can('products'))
+        && packOk()
         && (!changed().hasAny(['active','deletedAt','deletedBy','deleteReason']) || can('reverse'));
     }
 

@@ -1,6 +1,11 @@
 /* ---------- line editor + entry modals ---------- */
 let K=null;
-const blank=n=>[...Array(n)].map(()=>({pid:'',qty:'',price:'',np:''})),mq=r=>parseInt(r.qty)||0;
+const blank=n=>[...Array(n)].map(()=>({pid:'',qty:'',price:'',np:''}));
+// A row counts in units, or in packs (r.u==='pack'). An edited line keeps the pack size it was sold with.
+const packOf=r=>r.pk||(P[r.pid]?.pack?{u:P[r.pid].pack,size:P[r.pid].size}:null);
+const rowLine=r=>packLine(P[r.pid]?.unit,r.u==='pack'?packOf(r):null,r.qty,String(r.price).trim()===''?NaN:toR(r.price)),mq=r=>rowLine(r).qty||0;
+const rowOf=l=>{const s=shown(l,l.price||0);return{pid:l.pid,qty:s.q,price:pr(s.each),np:'',u:l.pk?'pack':'unit',...(l.pk?{pk:{u:l.pk.u,size:l.pk.size}}:{})}}; // a saved line back to a row
+const rowErr=()=>{const r=R.find(r=>r.pid&&!(mq(r)>0));return r?`${P[r.pid].name}: ${badQty(P[r.pid].unit)}`:''};
 const opts=v=>'<option value="">Select item</option>'+ids().filter(i=>P[i].active!==false).map(i=>`<option value="${i}" ${i===v?'selected':''}>${esc(P[i].name)}</option>`).join('');
 const mh=t=>`<div class="mh"><h2>${t}</h2><button type="button" onclick="closeM()" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
 function openM(k){K=k;EDIT=null;selectedCustomer=null;customerCache=[];accountCache=[];supplierCache=[];R=blank(10);$('#md').innerHTML=k==='s'?saleForm():restForm();$('#md').classList.add('on');document.body.style.overflow='hidden';drawRows();if(k!=='s')loadSupplierOptions()}
@@ -13,23 +18,37 @@ async function submitAdd(e,save){e.preventDefault();const b=$('#addSave');b.disa
 const clearM=async()=>{if(await uiConfirm('Clear the form?'))openM(K)};
 function drawRows(){
   const s=K==='s',b=K==='in'||K==='out'; // in, out = the Borrow forms; only in has a price, the lender's
-  $('#rows').innerHTML=R.map((r,i)=>`<tr><td style="width:80px"><input type="number" min="1" step="1" value="${r.qty}" oninput="setR(${i},'qty',this.value)">
-  <td><div class="item-search"><input type="text" autocomplete="off" placeholder="Type item name" value="${esc(r.pid?(P[r.pid]?.name||''):(r.search||''))}" oninput="searchItem(${i},this.value)" aria-label="Search item"><div class="item-suggestions" id="suggest${i}" hidden></div></div>${s?`<div class="lent" id="ln${i}"></div>`:''}
-  ${b?`${K==='in'?`<td><input type="number" min="0.01" step="0.01" value="${r.lp||''}" placeholder="If known" aria-label="Lender's price each" oninput="setR(${i},'lp',this.value)">`:''}<td class="r" style="width:110px" id="rs${i}"></tr>`:`${s?`<td class="r" style="width:110px">${r.pid?peso(basePrice(P[r.pid])):''}<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">`
-     :`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.price}" oninput="setR(${i},'price',this.value)">${can('price')?`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.np||''}" placeholder="${r.pid?'Now '+pe(P[r.pid].price||0):''}" aria-label="New selling price" oninput="setR(${i},'np',this.value)">`:''}`}
+  $('#rows').innerHTML=R.map((r,i)=>`<tr><td style="width:80px"><input type="number" min="0" step="any" inputmode="decimal" value="${r.qty}" oninput="setR(${i},'qty',this.value)">
+  <td><div class="item-search"><input type="text" autocomplete="off" placeholder="Type item name" value="${esc(r.pid?(P[r.pid]?.name||''):(r.search||''))}" oninput="searchItem(${i},this.value)" aria-label="Search item"><div class="item-suggestions" id="suggest${i}" hidden></div></div>${b?'':unitPick(r,i)}${s?`<div class="lent" id="ln${i}"></div>`:''}
+  ${b?`${K==='in'?`<td><input type="number" min="0.01" step="any" value="${r.lp||''}" placeholder="If known" aria-label="Lender's price each" oninput="setR(${i},'lp',this.value)">`:''}<td class="r" style="width:110px" id="rs${i}"></tr>`:`${s?`<td class="r" style="width:110px">${r.pid?rate(basePrice(P[r.pid])*(r.u==='pack'?packOf(r)?.size||1:1)):''}<td style="width:110px"><input type="number" min="0" step="any" value="${r.price}" oninput="setR(${i},'price',this.value)">`
+     :`<td style="width:110px"><input type="number" min="0" step="any" value="${r.price}" oninput="setR(${i},'price',this.value)">${can('price')?`<td style="width:110px"><input type="number" min="0" step="0.01" value="${r.np||''}" placeholder="${r.pid?'Now '+pe(P[r.pid].price||0)+(packOf(r)?' / '+esc(P[r.pid].unit):''):''}" aria-label="New selling price" oninput="setR(${i},'np',this.value)">`:''}`}
   <td class="r" style="width:110px" id="lt${i}">${s?'<td class="r" style="width:110px" id="rs'+i+'">':''}${EDIT?`<td class="x"><button type="button" onclick="dropRow(${i})" aria-label="Remove ${esc(P[r.pid]?.name||'empty row')}">Remove</button>`:''}</tr>`}`).join('');
   tot();
 }
+// box or kg: a restock must choose, because a wrong guess puts 25 times too much or too little in stock
+const unitPick=(r,i)=>r.pid&&packOf(r)?`<div class="upick" role="group" aria-label="Unit of ${esc(P[r.pid]?.name)}">${[['pack',packOf(r).u],['unit',P[r.pid]?.unit||'pc']].map(([u,t])=>`<button type="button" aria-pressed="${r.u===u}" onclick="setU(${i},'${u}')">${esc(t)}</button>`).join('')}<small id="un${i}"></small></div>`:r.pid?`<small class="unote" id="un${i}"></small>`:'';
+function setU(i,u){
+  const r=R[i],k=packOf(r).size,c=toR(r.price),was=r.u;if(was===u)return;r.u=u;
+  if(was)r.price=r.price===''?'':pr(u==='pack'?c*k:c/k);else if(r.price==='')r.price=pr(basePrice(P[r.pid])*(u==='pack'?k:1)); // a price typed before choosing stays
+  drawRows();
+}
+function unitNote(r){ // what this row does to stock, and a warning when the cost each looks like the wrong unit
+  const p=P[r.pid],k=packOf(r);if(!p)return'';if(k&&!r.u)return`<b class="low">Choose ${esc(k.u)} or ${esc(p.unit)}</b>`;
+  const l=rowLine(r),n=l.qty||0,last=basePrice(p),a=[];if(String(r.qty).trim()&&!n)return`<b class="low">${esc(badQty(p.unit))}</b>`;
+  if(k)a.push(r.u==='pack'?`1 ${esc(k.u)} = ${k.size} ${esc(p.unit)}. ${K==='r'?'Adds to stock':'Takes from stock'}: ${n} ${esc(p.unit)}, ${rate(l.each||0)} per ${esc(p.unit)}`:`Per ${esc(p.unit)}`);
+  if(K==='r'&&costOdd(l.each,last))a.push(`<b class="low">Last cost was ${rate(last)} per ${esc(p.unit||'pc')}. Check the ${k?'unit and ':''}price.</b>`);
+  return a.join('<br>');
+}
 function tot(){
   const s=K==='s',b=K==='in'||K==='out';let t=0;
-  R.forEach((r,i)=>{const v=toC(r.price)*mq(r);t+=v;if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?stk(r.pid):'';e.classList.toggle('short',!!r.pid&&K!=='in'&&mq(r)>stk(r.pid)+(EDIT?.lines.find(l=>l.pid===r.pid)?.qty||0))}const n=$('#ln'+i);if(n)n.innerHTML=lentNote(r)});
+  R.forEach((r,i)=>{const l=rowLine(r),v=b?0:lineAmt(l.qty||0,l.each||0);t+=v;const u=$('#un'+i);if(u)u.innerHTML=unitNote(r);if(!b)$('#lt'+i).textContent=r.pid?peso(v):'';const e=$('#rs'+i);if(e){e.textContent=r.pid?`${stk(r.pid)} ${P[r.pid]?.unit||''}`:'';e.classList.toggle('short',!!r.pid&&K!=='in'&&mq(r)>r3(stk(r.pid)+(EDIT?.lines.find(l=>l.pid===r.pid)?.qty||0)))}const n=$('#ln'+i);if(n)n.innerHTML=lentNote(r)});
   if(b)return;
   if(!s){$('#sub').textContent=peso(t);t+=toC($('#r_other').value)+toC($('#r_del').value)}
   $('#tot').textContent=peso(t);
 }
 function lentNote(r){ // a borrowed item: what the lender charges, next to our selling price
-  const at=r.pid?owedAt(r.pid):null;if(at===null)return'';const low=at-toC(r.price);
-  return `Borrowed, ${P[r.pid].owe} not returned yet. ${at?`Lender's price: <b>${peso(at)}</b>`:"No lender's price yet."}${at&&low>0?`<br><b class="low">Selling below it by ${peso(low)} each</b>`:''}`;
+  const at=r.pid?owedAt(r.pid):null;if(at===null)return'';const low=at-(rowLine(r).each||0);
+  return `Borrowed, ${r3(P[r.pid].owe)} not returned yet. ${at?`Lender's price: <b>${rate(at)}</b>`:"No lender's price yet."}${at&&low>0?`<br><b class="low">Selling below it by ${rate(low)} each</b>`:''}`;
 }
 function searchItem(i,value){
   R[i].search=value;R[i].pid='';hideItemSuggest();
@@ -37,7 +56,7 @@ function searchItem(i,value){
   const q=value.trim().toLocaleLowerCase();
   if(!q){box.hidden=true;box.innerHTML='';tot();return}
   const found=ids().filter(id=>P[id].active!==false&&[P[id].name,P[id].sku].some(v=>String(v||'').toLocaleLowerCase().includes(q))).slice(0,30);
-  box.innerHTML=found.length?found.map(id=>`<button type="button" data-choose-item="1" data-row="${i}" data-pid="${esc(id)}">${esc(P[id].name)}${specialTag(P[id])} <small style="color:var(--m)">${stk(id)} in stock · ${peso(P[id].price||0)}</small></button>`).join(''):'<div class="no-match">No matching items found.</div>';
+  box.innerHTML=found.length?found.map(id=>`<button type="button" data-choose-item="1" data-row="${i}" data-pid="${esc(id)}">${esc(P[id].name)}${specialTag(P[id])} <small style="color:var(--m)">${stk(id)} ${esc(P[id].unit)}${packText(P[id],stk(id))?` (${esc(packText(P[id],stk(id)))})`:''} in stock · ${peso(P[id].price||0)}</small></button>`).join(''):'<div class="no-match">No matching items found.</div>';
   box.hidden=false;tot();
   // fixed, so the scrolling table does not clip the list; opens upward when there is more room above
   const a=box.parentElement.getBoundingClientRect(),below=innerHeight-a.bottom-12,up=below<200&&a.top>below;
@@ -49,7 +68,7 @@ addEventListener('resize',hideItemSuggest);
 addEventListener('scroll',e=>{if(!e.target.closest?.('.item-suggestions'))hideItemSuggest()},true);
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-choose-item]');if(!b)return;e.preventDefault();chooseItem(Number(b.dataset.row),b.dataset.pid)});
 function chooseItem(i,id){R[i].search='';setR(i,'pid',id)}
-function setR(i,k,v){R[i][k]=v;if(k==='pid'){R[i].lp='';if(v){R[i].price=pe(K==='s'?P[v].price:basePrice(P[v]));if(!mq(R[i]))R[i].qty=1}drawRows()}else tot()}
+function setR(i,k,v){R[i][k]=v;if(k==='pid'){R[i].lp='';delete R[i].pk;if(v){R[i].u=K==='r'&&P[v].pack?'':'unit';R[i].price=!R[i].u?'':K==='s'?pe(P[v].price):pr(basePrice(P[v]));if(!mq(R[i]))R[i].qty=1}drawRows()}else tot()}
 const addR=(n=5)=>{R.push(...blank(n));drawRows();$('#rows').lastElementChild.scrollIntoView({block:'nearest'})};
 function saleForm(){
   return `<div class="mbox entry">${mh('New sale')}<h3 class="sec">Sold to</h3><div class="f4">
@@ -89,14 +108,15 @@ async function quickAddAccount(){if(!selectedCustomer)return uiAlert('Select a c
 document.addEventListener('click',e=>{const c=e.target.closest('[data-customer-id]');if(c){e.preventDefault();chooseCustomer(c.dataset.customerId);return}const a=e.target.closest('[data-account-id]');if(a){e.preventDefault();chooseAccount(a.dataset.accountId);return}if(e.target.closest('[data-refresh-customers]')){e.preventDefault();refreshCustomers();return}if(e.target.closest('[data-add-customer]')){e.preventDefault();quickAddCustomer();return}if(e.target.closest('[data-add-account]')){e.preventDefault();quickAddAccount();return}if(!e.target.closest('#s_cust')&&!e.target.closest('#cust-suggest')&&$('#cust-suggest'))$('#cust-suggest').hidden=true;if(!e.target.closest('#s_acc')&&!e.target.closest('#acct-suggest')&&$('#acct-suggest'))$('#acct-suggest').hidden=true});
 async function postSale(){
   const g=i=>$('#'+i).value.trim(),mode=g('s_mode'),dr=g('s_dr'),date=g('s_date')||today();
-  const lines=R.filter(r=>r.pid).map(r=>({pid:r.pid,name:P[r.pid].name,qty:parseInt(r.qty),price:toC(r.price),cost:P[r.pid].cost||0}));
+  const bad=rowErr();if(bad)return uiAlert(bad);
+  const lines=R.filter(r=>r.pid).map(r=>{const{qty,each,pk}=rowLine(r);return{pid:r.pid,name:P[r.pid].name,qty,price:each,cost:P[r.pid].cost||0,...(pk?{pk}:{})}});
   if(!lines.length||lines.some(l=>!(l.qty>0)||!(l.price>=0)))return uiAlert('Check items, quantity, and price.');
   if(new Set(lines.map(l=>l.pid)).size!==lines.length)return uiAlert('Duplicate item detected. Combine quantities into one line.');
   if(!g('s_cust'))return uiAlert('Customer name is required.');
   if(mode==='Lost'&&!g('s_notes'))return uiAlert('A reason in Notes is required for Lost transactions.');
   let negReason='';const neg=lines.filter(l=>l.qty>stk(l.pid));
   if(neg.length){negReason=await uiPrompt('This will exceed available stock: '+neg.map(l=>l.name).join(', ')+'.\nReason for proceeding?')||'';if(!negReason)return}
-  const total=lines.reduce((a,l)=>a+l.qty*l.price,0);
+  const total=lines.reduce((a,l)=>a+lineAmt(l.qty,l.price),0);
   if(!await uiConfirm(`Post this ${mode} transaction for ${peso(total)}?`))return;
   const customerId=selectedCustomer?.id||await customerIdByName(g('s_cust'));
   const {bt,meta}=buildSale({date,customer:g('s_cust'),customerId,account:g('s_acc'),accountId:selectedAccountId||'',mode,dr,po:g('s_po'),si:g('s_si'),notes:g('s_notes'),negReason,lines});
@@ -113,7 +133,8 @@ function dailySales(){
  ${cashBox()}
  <div class="card w"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px"><h3 style="margin:0">Today's Transactions</h3><span class="tag">${rows.length} records</span></div><table><thead><tr><th>Time / Date</th><th>DR No.</th><th>Customer</th><th>Account</th><th>Payment</th><th class="r">Amount</th><th>Encoder</th><th>Actions</th></tr></thead><tbody>${rows.map(s=>`<tr><td>${clock(s.at)}<small class="sub">${niceDate(s.date)}</small></td><td>${esc(s.dr||'—')}</td><td>${esc(s.customer||'—')}</td><td>${esc(s.account||'—')}</td><td><span class="tag ${s.mode==='Charge'?'lo':s.mode==='Cash'?'ok':''}">${esc(s.mode||'—')}</span></td><td class="r"><b>${peso(s.total||0)}</b></td><td>${esc(s.byName||'—')}</td><td><button onclick="viewSale('${s.id}')">View</button> <button onclick="printDR('${s.id}')">Print</button> ${saleActions(s)}</td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--m)">No sales transactions recorded today.</td></tr>'}</tbody></table></div>`;
 }
-function viewSale(id){const s=D.find(x=>x.id===id);if(!s)return;$('#md').innerHTML=`<div class="mbox"><div class="detail-head"><div><span class="tag">TRANSACTION DETAILS</span><h2 style="margin:8px 0">DR ${esc(s.dr||'—')}</h2><div style="color:var(--m)">${esc(s.date||'')} · ${esc(s.customer||'')} · ${esc(s.mode||'')}</div></div><button onclick="closeM()">Close</button></div><div class="summary-grid"><div class="summary-box"><span>Total</span><b>${peso(s.total||0)}</b></div><div class="summary-box"><span>Paid</span><b>${peso(s.paid||0)}</b></div><div class="summary-box"><span>Balance</span><b>${peso(Math.max(0,(s.total||0)-(s.paid||0)-(s.adj||0)))}</b></div></div><div class="card w"><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Line Total</th></tr></thead><tbody>${(s.lines||[]).map(l=>`<tr><td>${esc(l.name||P[l.pid]?.name||'Item')}</td><td class="r">${l.qty||0}</td><td class="r">${peso(l.price||0)}</td><td class="r">${peso((l.qty||0)*(l.price||0))}</td></tr>`).join('')}</tbody></table></div><div style="display:flex;justify-content:flex-end;gap:8px"><button onclick="printDR('${s.id}')">Print Receipt</button><button class="p" onclick="closeM()">Done</button></div></div>`;$('#md').classList.add('on');}
+const qtyCells=(l,c=0)=>{const s=shown(l,c,P[l.pid]?.unit||'');return`<td class="r">${s.q||0} ${esc(s.u)}${l.pk?`<small class="sub">${l.qty} ${esc(P[l.pid]?.unit||'')}</small>`:''}<td class="r">${rate(s.each)}<td class="r">${peso(lineAmt(l.qty||0,c))}`}; // quantity, price each, total
+function viewSale(id){const s=D.find(x=>x.id===id);if(!s)return;$('#md').innerHTML=`<div class="mbox"><div class="detail-head"><div><span class="tag">TRANSACTION DETAILS</span><h2 style="margin:8px 0">DR ${esc(s.dr||'—')}</h2><div style="color:var(--m)">${esc(s.date||'')} · ${esc(s.customer||'')} · ${esc(s.mode||'')}</div></div><button onclick="closeM()">Close</button></div><div class="summary-grid"><div class="summary-box"><span>Total</span><b>${peso(s.total||0)}</b></div><div class="summary-box"><span>Paid</span><b>${peso(s.paid||0)}</b></div><div class="summary-box"><span>Balance</span><b>${peso(Math.max(0,(s.total||0)-(s.paid||0)-(s.adj||0)))}</b></div></div><div class="card w"><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Unit Price</th><th class="r">Line Total</th></tr></thead><tbody>${(s.lines||[]).map(l=>`<tr><td>${esc(l.name||P[l.pid]?.name||'Item')}</td>${qtyCells(l,l.price)}</tr>`).join('')}</tbody></table></div><div style="display:flex;justify-content:flex-end;gap:8px"><button onclick="printDR('${s.id}')">Print Receipt</button><button class="p" onclick="closeM()">Done</button></div></div>`;$('#md').classList.add('on');}
 
 /* ---------- sales records + print ---------- */
 function sales(){
@@ -127,7 +148,7 @@ let EDIT=null,DEL=null; // EDIT = the sale as it was when the form opened; DEL =
 const lastFirst=(a,b)=>(b.at?.toMillis?.()??9e15)-(a.at?.toMillis?.()??9e15); // no time yet = just saved
 const clock=t=>t?.toDate?t.toDate().toLocaleTimeString('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'}):'Saving…';
 const saleActions=s=>can('saleAdmin')&&!s.rev&&!s.borrow?`<button onclick="editSale('${s.id}')">Edit</button> <button onclick="deleteSale('${s.id}')">Delete</button>`:'';
-const backQty=(s,pid)=>((s.rtn||{})[pid]||0)+((s.ret||{})[pid]||0); // pieces the customer already returned
+const backQty=(s,pid)=>r3(((s.rtn||{})[pid]||0)+((s.ret||{})[pid]||0)); // pieces the customer already returned
 const paidOf=s=>s.mode==='Charge'?s.paid||0:0; // only credit has payment records
 const saleCash=s=>s.mode==='Cash'&&!s.rev&&!s.deleted?s.total||0:0;
 const editCashDays=(a,b)=>{const x=saleCash(a),y=saleCash(b);return x===y&&(a.date===b.date||!x)?[]:[...(x?[a.date]:[]),...(y?[b.date]:[])]};
@@ -147,7 +168,7 @@ function editSale(id){
   const s=D.find(x=>x.id===id);if(!s||s.rev||s.deleted)return uiAlert('This transaction cannot be edited.');
   if(s.borrow)return uiAlert('This payment came from the Borrow page. Reverse it here, then settle the item again.');
   const f=(k,label,v,more='')=>`<label>${label}<input id="es_${k}" value="${esc(v||'')}" ${more}></label>`,fixed=paidOf(s)>0||s.adj||s.lines.some(l=>backQty(s,l.pid));
-  K='s';EDIT=s;R=s.lines.map(l=>({pid:l.pid,qty:l.qty,price:pe(l.price||0),np:''}));
+  K='s';EDIT=s;R=s.lines.map(rowOf);
   $('#md').innerHTML=`<div class="mbox entry" role="dialog" aria-modal="true" aria-label="Edit sale">${mh('Edit sale')}<h3 class="sec">DR ${esc(s.dr||'—')}, recorded by ${esc(s.byName||'—')}</h3><div class="f4">
   ${f('date','Date',s.date,'type="date" required')}${f('customer','Customer',s.customer)}${f('account','Account',s.account)}
   <label>Mode of payment<select id="es_mode" ${fixed?'disabled title="A payment or return is already recorded"':''}>${(s.mode==='Borrow'?[...MODES,'Borrow']:MODES).map(m=>`<option ${m===s.mode?'selected':''}>${m}</option>`).join('')}</select></label>
@@ -164,7 +185,7 @@ function dropRow(i){
 async function saveSaleEdit(){
   const s=EDIT,g=k=>$('#es_'+k).value.trim(),why=g('why'),mode=g('mode'),was=pid=>s.lines.find(l=>l.pid===pid);
   if(R.some(r=>!r.pid&&(r.search||'').trim()))return uiAlert('Choose each item from the list, or remove its row.');
-  const lines=R.filter(r=>r.pid).map(r=>({pid:r.pid,name:P[r.pid]?.name||was(r.pid)?.name||'Item',qty:mq(r),price:toC(r.price),cost:was(r.pid)?.cost??P[r.pid]?.cost??0})),total=lines.reduce((n,l)=>n+l.qty*l.price,0),qty=pid=>lines.find(l=>l.pid===pid)?.qty||0;
+  const lines=R.filter(r=>r.pid).map(r=>{const{qty,each,pk}=rowLine(r);return{pid:r.pid,name:P[r.pid]?.name||was(r.pid)?.name||'Item',qty,price:each,cost:was(r.pid)?.cost??P[r.pid]?.cost??0,...(pk?{pk}:{})}}),total=lines.reduce((n,l)=>n+lineAmt(l.qty||0,l.price),0),qty=pid=>lines.find(l=>l.pid===pid)?.qty||0;
   if(!lines.length||lines.some(l=>!(l.qty>0)||!(l.price>=0)))return uiAlert('Check items, quantity, and price.');
   if(new Set(lines.map(l=>l.pid)).size!==lines.length)return uiAlert('Each item should appear only once. Combine the quantities.');
   if(!g('date')||!g('customer'))return uiAlert('Date and customer are required.');
@@ -176,7 +197,7 @@ async function saveSaleEdit(){
   if(items(lines)===items(s.lines)&&Object.keys(after).every(k=>k==='lines'||after[k]===(s[k]||(k==='total'?0:''))))return uiAlert('Nothing was changed.');
   if(!why)return uiAlert('A reason for the change is required.');
   if(!await cashFree(editCashDays(s,after)))return;
-  const over=lines.filter(l=>l.qty-(was(l.pid)?.qty||0)>Math.max(0,stk(l.pid)));
+  const over=lines.filter(l=>r3(l.qty-(was(l.pid)?.qty||0))>Math.max(0,stk(l.pid)));
   if(!await uiConfirm(`Save changes to DR ${s.dr||'—'}? Total: ${peso(s.total)} to ${peso(total)}.${over.length?'\nThis will exceed available stock: '+over.map(l=>l.name).join(', ')+'.':''}`))return;
   if(over.length)after.negReason=why;
   if(after.customer!==s.customer){after.customerId=await customerIdByName(after.customer);after.accountId=''}else if(after.account!==(s.account||''))after.accountId='';
@@ -184,7 +205,7 @@ async function saveSaleEdit(){
   const live=D.find(x=>x.id===s.id);if(EDIT!==s)return;if(!live||saleSig(live)!==saleSig(s))return uiAlert(SALE_MOVED);
   const bt=fs.batch(),pick=x=>({dr:x.dr||'',customer:x.customer||'',mode:x.mode,date:x.date,total:x.total,lines:x.lines});
   for(const pid of new Set([...s.lines,...lines].map(l=>l.pid))){
-    const back=s.lines.reduce((n,l)=>n+(l.pid===pid?l.qty:0),0)-qty(pid);if(!back)continue;
+    const back=r3(s.lines.reduce((n,l)=>n+(l.pid===pid?l.qty:0),0)-qty(pid));if(!back)continue;
     bt.update(fs.doc('products/'+pid),{upAt:TS,stock:inc(back)});bt.set(nid('movements'),{pid,qty:back,type:'SALE_EDIT_ADJUSTMENT',ref:s.id,date:after.date,reason:why,cost:(was(pid)||lines.find(l=>l.pid===pid)).cost||0,...stamp()});
   }
   bt.update(fs.doc('sales/'+s.id),after);aud(bt,'SALE_EDIT','sales',s.id,pick(s),pick(after),why);
@@ -211,7 +232,7 @@ async function deleteSale(id){
   const move=cash.filter(([d])=>free.last?d>free.last:d===today()).reduce((n,c)=>n+c[1],0),row=(a,b)=>`<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`,part=(t,list)=>list.length?`<h4>${t}</h4><ul>${list.join('')}</ul>`:'';
   DEL={s,pays,rets,checks};
   openAdd('Delete this sale?',`<div class="del"><p>DR ${esc(s.dr||'—')}, ${esc(s.customer)}, ${niceDate(s.date)}, ${esc(s.mode)}, <b>${peso(s.total)}</b></p>
-  ${part('Goes back to stock',s.lines.filter(l=>l.qty>backQty(s,l.pid)).map(l=>row(l.name,'+'+(l.qty-backQty(s,l.pid)))))}
+  ${part('Goes back to stock',s.lines.filter(l=>l.qty>backQty(s,l.pid)).map(l=>row(l.name,'+'+r3(l.qty-backQty(s,l.pid)))))}
   ${part('Payments that will be cancelled',pays.map(p=>row(`${niceDate(p.date)}, ${p.method}`,peso(p.amount))))}
   ${part('Returns that will be cancelled',rets.map(r=>row(`${niceDate(r.date)}, ${r.reason||'no reason'}`,peso(r.amount))))}
   ${part('Cash on hand',move?[row(move<0?'Goes down by':'Goes up by',peso(Math.abs(move)))]:[])}
@@ -225,7 +246,7 @@ async function confirmDelete(){
       const now=(await t.get(ref)).data();if(!now||now.deleted||saleSig(now)!==saleSig(s))throw Error(SALE_MOVED);
       const open=[];for(const c of checks){const e=await t.get(fs.doc('bankEntries/'+c));if(e.exists&&!e.data().void){if(!e.data().open)throw Error(SALE_MOVED);open.push(e.ref)}}
       open.forEach(r=>t.update(r,{open:false,void:true,why}));
-      for(const l of s.lines){const n=l.qty-backQty(s,l.pid);if(n>0){t.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(n)});t.set(nid('movements'),{pid:l.pid,qty:n,type:'SALE_DELETE_ADJUSTMENT',ref:s.id,date,reason:why,cost:l.cost||0,...stamp()})}}
+      for(const l of s.lines){const n=r3(l.qty-backQty(s,l.pid));if(n>0){t.update(fs.doc('products/'+l.pid),{upAt:TS,stock:inc(n)});t.set(nid('movements'),{pid:l.pid,qty:n,type:'SALE_DELETE_ADJUSTMENT',ref:s.id,date,reason:why,cost:l.cost||0,...stamp()})}}
       pays.forEach(p=>t.update(fs.doc('payments/'+p.id),{cancelled:true}));rets.forEach(r=>t.update(fs.doc('returns/'+r.id),{cancelled:true}));
       t.update(ref,{deleted:true,open:false,borrowOpen:false,deletedAt:TS,deletedBy:me.uid});
       aud(t,'SALE_DELETE','sales',s.id,{dr:s.dr||'',customer:s.customer,total:s.total,paid:s.paid||0,returned:s.adj||0},{deleted:true,payments:pays.length,returns:rets.length},why);
@@ -235,14 +256,14 @@ async function confirmDelete(){
 }
 
 function receiptHtml(s){ // delivery receipt on short bond, same layout as the store's paper receipt
-  const f=(label,v,c='')=>`<div class="${c}"><span>${label}</span><i>${esc(v||'')}</i></div>`,amt=c=>peso(c).replace('₱','');
+  const f=(label,v,c='')=>`<div class="${c}"><span>${label}</span><i>${esc(v||'')}</i></div>`,amt=c=>peso(c).replace('₱',''),each=c=>rate(c).replace('₱','');
   return `<article class="dr"><h1>E.B. SUZARA GENERAL MERCHANDISE</h1><p class="ad">Tawiran, Calapan City, Oriental Mindoro</p>
   <div class="drno"><b>DELIVERY RECEIPT</b><strong>Nº ${esc(s.dr||'________')}</strong></div>
   <div class="ln">${f('DELIVERED to:',s.customer)}${f('Date:',(s.date||'').replace(/^(\d+)-(\d+)-(\d+)$/,'$2-$3-$1'),'s')}</div>
   <div class="ln">${f('PROJECT:',s.account)}${f('Payment:',s.mode,'s')}</div>
   <div class="ln">${f('SI No.:',s.si)}${s.po?f('PO No.:',s.po):''}</div>
   <table><colgroup><col style="width:16mm"><col style="width:19mm"><col><col style="width:27mm"><col style="width:32mm"></colgroup>
-  <thead><tr><th>QTY<th>UNIT<th>ARTICLES<th>UNIT PRICE<th>AMOUNT</tr></thead><tbody>${s.lines.map(l=>`<tr><td class="c">${l.qty}<td class="c">${esc(P[l.pid]?.unit||'')}<td>${esc(l.name)}<td class="n">${amt(l.price)}<td class="n">${amt(l.qty*l.price)}</tr>`).join('')}${'<tr><td><td><td><td><td></tr>'.repeat(Math.max(0,15-s.lines.length))}
+  <thead><tr><th>QTY<th>UNIT<th>ARTICLES<th>UNIT PRICE<th>AMOUNT</tr></thead><tbody>${s.lines.map(l=>{const x=shown(l,l.price,P[l.pid]?.unit||'');return`<tr><td class="c">${x.q}<td class="c">${esc(x.u)}<td>${esc(l.name)}<td class="n">${each(x.each)}<td class="n">${amt(lineAmt(l.qty,l.price))}</tr>`}).join('')}${'<tr><td><td><td><td><td></tr>'.repeat(Math.max(0,15-s.lines.length))}
   <tr class="tot"><td colspan="3" class="n">TOTAL<td colspan="2" class="n">${peso(s.total)}</tr></tbody></table>
   <div class="fin"><div class="sig"><div>Checked By:<p></p></div><div>Received By:<p></p></div></div><p class="by"><span>Prepared by: ${esc(s.byName)}</span><span>Transaction ID: ${esc(s.id)}</span></p></div></article>`;
 }

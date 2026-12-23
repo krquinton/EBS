@@ -42,7 +42,7 @@ async function anlSync(A,now=Date.now()){
 
 /* ---------- analytics calculations: no reads, no page code ---------- */
 const anlPosted=s=>!s.rev&&!s.deleted&&['Cash','Check','Charge'].includes(s.mode);
-const anlCost=s=>s.lines.reduce((n,l)=>n+l.qty*l.cost,0);
+const anlCost=s=>s.lines.reduce((n,l)=>n+lineAmt(l.qty,l.cost),0);
 // Same figures as the Reports page: returns count on the day they happened.
 function anlTotals(A,f,t){
   const r={sold:0,cost:0,n:0,Cash:0,Check:0,Charge:0};
@@ -61,7 +61,7 @@ function anlMarkup(A,P,f,t){
   const m={},no={};let sold=0,cost=0;
   for(const s of Object.values(A.sales))if(anlPosted(s)&&s.date>=f&&s.date<=t)for(const l of s.lines){
     const name=P[l.pid]?.name||l.name;if(!(l.cost>0)){no[l.pid]=name;continue}
-    const x=m[l.pid]??={id:l.pid,name,qty:0,sold:0,paid:0};x.qty+=l.qty;x.sold+=l.qty*l.price;x.paid+=l.qty*l.cost;sold+=l.qty*l.price;cost+=l.qty*l.cost;
+    const x=m[l.pid]??={id:l.pid,name,qty:0,sold:0,paid:0};const a=lineAmt(l.qty,l.price),c=lineAmt(l.qty,l.cost);x.qty=r3(x.qty+l.qty);x.sold+=a;x.paid+=c;sold+=a;cost+=c;
   }
   const rows=Object.values(m).map(x=>{const p=P[x.id],min=anlMinOf(A,p);return {id:x.id,name:x.name,cost:x.paid/x.qty,price:x.sold/x.qty,pct:anlUp(x.sold,x.paid),min,own:p?.minUp!=null,low:anlLow(x.sold,x.paid,min)}}).sort((a,b)=>a.pct-a.min-b.pct+b.min);
   return {pct:cost?anlUp(sold,cost):null,rows,noCost:Object.values(no).sort((a,b)=>a.localeCompare(b))};
@@ -83,7 +83,7 @@ function anlCalc(A,P,now=Date.now()){
   const qty={},seen=new Set,backQty={};
   for(const s of ok)for(const l of s.lines){seen.add(l.pid);if(s.date>=month)qty[l.pid]=(qty[l.pid]||0)+l.qty}
   for(const r of rets)if(r.date>=month)for(const l of r.lines)backQty[l.pid]=(backQty[l.pid]||0)+l.qty;
-  const mine=p=>(p.stock||0)-(p.owe||0),worth=p=>Math.max(0,mine(p)+(p.lent||0))*(p.cost||0),act=Object.entries(P).filter(([,p])=>p.active!==false).map(([id,p])=>({id,...p}));
+  const mine=p=>r3((p.stock||0)-(p.owe||0)),worth=p=>Math.max(0,mine(p)+(p.lent||0))*(p.cost||0),act=Object.entries(P).filter(([,p])=>p.active!==false).map(([id,p])=>({id,...p}));
   const soon=act.map(p=>({id:p.id,name:p.name,left:mine(p),rate:Math.max(0,(qty[p.id]||0)-(backQty[p.id]||0))/Math.min(30,span)})).filter(p=>p.rate>0&&!P[p.id].special&&(p.left<=0||p.left/p.rate<7)).map(p=>({...p,days:p.left<=0?0:Math.floor(p.left/p.rate),order:Math.ceil(p.rate*14-p.left)})).sort((a,b)=>a.days-b.days);
   const slow=span<ANL_DAYS?[]:act.filter(p=>mine(p)>0&&!seen.has(p.id)&&!(anlMs(p.at)>now-ANL_DAYS*864e5)).map(p=>({name:p.name,left:mine(p),worth:mine(p)*(p.cost||0)})).sort((a,b)=>b.worth-a.worth);
   const lost=sales.filter(s=>s.mode==='Lost'&&!s.rev&&!s.deleted&&s.date>=week&&s.date<=day).reduce((n,s)=>n+anlCost(s),0),value=act.reduce((n,p)=>n+worth(p),0);
@@ -104,7 +104,7 @@ function anlCalc(A,P,now=Date.now()){
   owes.filter(o=>o.oldest>30&&o.fresh.length).forEach(o=>add('money','debt',1,o.owed,o.fresh.map(s=>s.id),{owe:o}));
   if(span>=7&&soon.length)add('stock','low',0,0,soon.map(p=>p.id),{items:soon});
   group(lowered,l=>l.by).forEach(g=>add('staff','count',0,amt(g),g.map(l=>l.id),{who:g[0].byName,items:g}));
-  const under=ok.filter(s=>s.date>=week&&s.date<=day).flatMap(s=>s.lines.filter(l=>l.price<l.cost).map(l=>({...l,id:s.id+l.pid,by:s.byName,amount:(l.cost-l.price)*l.qty})));
+  const under=ok.filter(s=>s.date>=week&&s.date<=day).flatMap(s=>s.lines.filter(l=>l.price<l.cost).map(l=>({...l,id:s.id+l.pid,by:s.byName,amount:lineAmt(l.qty,l.cost-l.price)})));
   if(under.length)add('money','under',0,amt(under),under.map(l=>l.id),{items:under});
   if(thin.length)add('money','thin',0,0,thin.map(p=>`${p.id}:${p.price}:${p.base}`),{items:thin});
   group(late,s=>s.by).forEach(g=>add('staff','late',0,0,g.map(s=>s.id),{who:g[0].byName,items:g}));
@@ -112,7 +112,7 @@ function anlCalc(A,P,now=Date.now()){
   return {day,week,span,today,owes,aged,owedAll:owes.reduce((n,o)=>n+o.owed,0),collected:pays.filter(p=>p.date>=week&&p.date<=day).reduce((n,p)=>n+p.amount,0),soon,slow,thin,lost,value,staff:Object.values(staff).sort((a,b)=>b.sold-a.sold),feed,issues};
 }
 function anlTop(A,f,t){
-  const m={},add=(pid,name,q,e)=>{const x=m[pid]??={name,qty:0,earned:0};x.qty+=q;x.earned+=e};
-  for(const s of Object.values(A.sales))if(anlPosted(s)&&s.date>=f&&s.date<=t)s.lines.forEach(l=>add(l.pid,l.name,l.qty,l.qty*(l.price-l.cost)));
+  const m={},add=(pid,name,q,e)=>{const x=m[pid]??={name,qty:0,earned:0};x.qty=r3(x.qty+q);x.earned+=e};
+  for(const s of Object.values(A.sales))if(anlPosted(s)&&s.date>=f&&s.date<=t)s.lines.forEach(l=>add(l.pid,l.name,l.qty,lineAmt(l.qty,l.price)-lineAmt(l.qty,l.cost)));
   return Object.values(m).filter(x=>x.earned>0).sort((a,b)=>b.earned-a.earned).slice(0,5);
 }

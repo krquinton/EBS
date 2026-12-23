@@ -71,7 +71,7 @@ const ANL_ISSUE={
   tx('Ask someone else to count the same items again.','Ipabilang ulit sa ibang tao ang mga panindang ito.'),'staff']},
  under(i){const n=i.items.length;return [
   tx(`${n===1?'An item was':n+' items were'} sold for less than we paid`,`${n} paninda ang naibenta nang mas mura sa puhunan`),
-  anlSome(i.items.map(l=>tx(`${esc(l.by)} sold ${l.qty} ${esc(l.name)} at ${peso(l.price)}; we paid ${peso(l.cost)}`,`Nagbenta si ${esc(l.by)} ng ${l.qty} ${esc(l.name)} sa ${peso(l.price)}; ${peso(l.cost)} ang puhunan`)))+'.',
+  anlSome(i.items.map(l=>tx(`${esc(l.by)} sold ${l.qty} ${esc(l.name)} at ${rate(l.price)}; we paid ${rate(l.cost)}`,`Nagbenta si ${esc(l.by)} ng ${l.qty} ${esc(l.name)} sa ${rate(l.price)}; ${rate(l.cost)} ang puhunan`)))+'.',
   tx(`We lost ${anlPeso(i.amount)} on ${n===1?'this':'these'}.`,`Lugi tayo ng ${anlPeso(i.amount)} dito.`),
   tx('Raise the selling price, or ask who approved the discount. Check that the recorded cost is right.','Taasan ang presyo, o itanong kung sino ang pumayag sa tawad. Tingnan din kung tama ang nakalistang puhunan.'),'sales']},
  thin(i){const n=i.items.length;return [

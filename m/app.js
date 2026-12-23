@@ -96,14 +96,15 @@ async function findWaiting(){
   const all=await Promise.all(logCols().map(c=>C(c).where('by','==',me.uid).orderBy('at','desc').limit(100).get({source:'cache'}).then(s=>toEntries(c,s.docs.filter(d=>d.metadata.hasPendingWrites)),()=>[])));
   const next=all.flat(),same=next.map(x=>x.id).join()===WAIT.map(x=>x.id).join();WAIT=next;if(!same)live();
 }
-const pcs=n=>n+' pcs';
+const pcs=n=>n+' pcs',unitOf=pid=>P[pid]?.unit||'',uq=(pid,n)=>['','pc'].includes(unitOf(pid))?pcs(n):n+' '+unitOf(pid);
+const sumQty=ls=>ls.some(l=>decOk(unitOf(l.pid)))?ls.length+(ls.length>1?' items':' item'):pcs(ls.reduce((n,l)=>n+l.qty,0)); // kilos and pieces do not add up
 function entry(c,d){ // one shape for the four kinds of record
   if(d.deleted)return null;const at=d.at?.toMillis?.()||0,x={id:d.id,ok:d.ok,at,date:d.date,who:d.customer||d.supplier||d.partner||'',dr:d.dr||d.ref||'',lines:d.lines||[]};
   if(c==='sales')return{...x,k:'s',what:`Sale, ${d.dr?'DR '+d.dr:'walang DR'}, ${d.mode}${d.rev?', binawi na':''}`,money:l=>l.price,total:peso(d.total||0)};
   if(c==='restocks')return{...x,k:'r',what:'Restock'+(d.reversed?', binawi na':''),money:l=>l.cost,extra:(d.other||0)+(d.delivery||0),total:peso(d.total||0)};
-  if(c==='borrows')return{...x,k:'b',what:BT[d.dir].t,total:pcs(x.lines.reduce((n,l)=>n+l.qty,0))};
+  if(c==='borrows')return{...x,k:'b',what:BT[d.dir].t,total:sumQty(x.lines)};
   const name=P[d.pid]?.name||'Item',b=BT[d.dir||'out'];
-  return{...x,k:'b',who:x.who||name,what:d.kind==='pay'?b.paid:b.did,lines:[{pid:d.pid,name,qty:d.qty}],total:d.kind==='pay'?peso(d.amount||0):pcs(d.qty)};
+  return{...x,k:'b',who:x.who||name,what:d.kind==='pay'?b.paid:b.did,lines:[{pid:d.pid,name,qty:d.qty}],total:d.kind==='pay'?peso(d.amount||0):uq(d.pid,d.qty)};
 }
 const entries=()=>[...new Map([...WAIT,...Object.values(LOG).flat()].map(x=>[x.id,x])).values()].sort((a,b)=>b.at-a.at);
 V.home=()=>{
@@ -115,10 +116,10 @@ V.home=()=>{
   <div class="list">${list.map(x=>`<button data-do="see" data-v="${esc(x.id)}"><span><b>${esc(x.who)}</b><small>${esc(x.what)}</small></span><span class="end" style="flex:none"><b>${x.total}</b><small class="${x.ok?'good':'wait'}">${x.ok?'Na-sync na':'Hindi pa na-sync'}</small></span></button>`).join('')||`<div class="none">${logBad?'Hindi makuha ang listahan. Buksan ulit ang app.':'Dito lalabas ang mga na-save mo ngayong araw.'}</div>`}</div></div></div>`;
 };
 A.see=id=>show('see',id);
-const sumRow=(name,qty,each,more='')=>`<tr><td>${esc(name)}${each===undefined?'':`<br><small>${qty} × ${peso(each)}</small>`}${more}</td><td>${each===undefined?pcs(qty):peso(qty*each)}</td></tr>`;
+const sumRow=(l,each,more='')=>{const s=shown(l,each,unitOf(l.pid));return`<tr><td>${esc(l.name)}${each===undefined?'':`<br><small>${s.q}${s.u?' '+esc(s.u):''} × ${rate(s.each)}</small>`}${more}</td><td>${each===undefined?esc(uq(l.pid,l.qty)):peso(lineAmt(l.qty,each))}</td></tr>`};
 V.see=id=>{
   const x=entries().find(e=>e.id===id);if(!x)return'';
-  return `<div class="shade ${x.k}" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Record"><h2>${esc(x.who)}</h2><p>${esc(x.date)}, ${esc(x.what)}</p><table class="sum">${x.lines.map(l=>sumRow(l.name,l.qty,x.money?.(l))).join('')}${x.extra?`<tr><td>Delivery at iba pang bayarin</td><td>${peso(x.extra)}</td></tr>`:''}<tr><td>Total</td><td>${x.total}</td></tr></table><p style="margin-bottom:14px">${x.ok?'Nasa EBS na.':'Naka-save sa phone na ito. Masi-sync kapag may internet.'} Kung may mali, sabihin sa admin.</p><button class="go wide" data-do="back">Isara</button></div></div>`;
+  return `<div class="shade ${x.k}" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Record"><h2>${esc(x.who)}</h2><p>${esc(x.date)}, ${esc(x.what)}</p><table class="sum">${x.lines.map(l=>sumRow(l,x.money?.(l))).join('')}${x.extra?`<tr><td>Delivery at iba pang bayarin</td><td>${peso(x.extra)}</td></tr>`:''}<tr><td>Total</td><td>${x.total}</td></tr></table><p style="margin-bottom:14px">${x.ok?'Nasa EBS na.':'Naka-save sa phone na ito. Masi-sync kapag may internet.'} Kung may mali, sabihin sa admin.</p><button class="go wide" data-do="back">Isara</button></div></div>`;
 };
 
 /* ---------- lists of customers and suppliers: read from the server once a day per phone, then from its cache ---------- */
@@ -140,32 +141,46 @@ function loadAccounts(){
 /* ---------- forms: sale, restock, borrow, lend ---------- */
 const TITLE={s:'Sale',r:'Restock',bi:BT.in.add,bo:BT.out.add},css=k=>k[0];
 let F=null,err={};
-const over=l=>(F.k==='s'||F.k==='bo')&&whole(l.qty)>stk(l.pid),gone=l=>!P[l.pid]||P[l.pid].active===false,nameOf=l=>P[l.pid]?.name||l.name;
-const totalText=()=>F.k[0]==='b'?pcs(F.lines.reduce((n,l)=>n+whole(l.qty),0)):peso(draftTotal(F));
-function useDraft(k){return F=drafts[k]??=newDraft(k,today())}
+const over=l=>(F.k==='s'||F.k==='bo')&&count(l)>stk(l.pid),gone=l=>!P[l.pid]||P[l.pid].active===false,nameOf=l=>P[l.pid]?.name||l.name;
+const totalText=()=>F.k[0]==='b'?sumQty(F.lines.map(l=>({pid:l.pid,qty:count(l)}))):peso(draftTotal(F));
+// The unit and pack come from the product each time. A pack that changed under a draft makes its price wrong, so it must be typed again.
+function fit(l){
+  const p=P[l.pid];if(!p)return;const pk=F.k[0]!=='b'&&p.pack?{u:p.pack,size:p.size}:null;
+  if(l.u==='pack'&&(l.pk?.u!==pk?.u||l.pk?.size!==pk?.size)){l.u=pk&&F.k==='r'?'':'unit';l.price=''}
+  l.unit=p.unit||'';l.pk=pk;if(!l.u)l.u=pk&&F.k==='r'?'':'unit';
+}
+const sizeOf=l=>l.u==='pack'?l.pk.size:1;
+function useDraft(k){F=drafts[k]??=newDraft(k,today());F.lines.forEach(fit);return F}
 A.form=k=>{if(!used(drafts[k]))drafts[k]=newDraft(k,today());err={};show('form',k)};
 A.clear=async()=>{if(used(F)&&!await showDialog({title:'Burahin ang form?',message:'Mawawala ang lahat ng na-type dito.',kind:'confirm',confirmText:'Burahin',cancelText:'Huwag'}))return;drafts[F.k]=null;err={};saveDrafts();draw()};
 const field=(k,label,x='')=>`<label class="f ${err[k]?'bad':''}">${label}<input data-f="${k}" value="${esc(F[k])}" ${x}>${err[k]?`<div class="err">${err[k]}</div>`:''}</label>`;
 const pick=(k,label,blank)=>`<div class="f ${err[k]?'bad':''}">${label}<button class="pick ${F[k]?'':'blank'}" data-do="find" data-v="${k}" aria-label="${label}: ${esc(F[k]||blank)}"><span>${esc(F[k]||blank)}</span>${ic(I.more)}</button>${err[k]?`<div class="err">${err[k]}</div>`:''}</div>`;
 const accPick=()=>ACC.list.length||F.acc?pick('acc','Account','Pumili ng account (kung meron)'):'';
-const step=l=>`<div class="step"><button data-do="dec" data-v="${esc(l.pid)}" aria-label="Bawasan">−</button><input inputmode="numeric" data-q="${esc(l.pid)}" value="${esc(l.qty)}" aria-label="Bilang ng ${esc(nameOf(l))}"><button data-do="inc" data-v="${esc(l.pid)}" aria-label="Dagdagan">+</button></div>`;
+const step=l=>`<div class="step"><button data-do="dec" data-v="${esc(l.pid)}" aria-label="Bawasan">−</button><input inputmode="${l.pk||decOk(l.unit)?'decimal':'numeric'}" data-q="${esc(l.pid)}" value="${esc(l.qty)}" aria-label="Bilang ng ${esc(nameOf(l))}"><button data-do="inc" data-v="${esc(l.pid)}" aria-label="Dagdagan">+</button></div>`;
 function note(l){
   if(gone(l))return'<span class="over">Wala na sa listahan ang item na ito. Tanggalin.</span>';
-  const p=P[l.pid],low=F.k==='s'&&money(l.price)<basePrice(p);
-  return `<span class="${over(l)?'over':''}">${over(l)?`${stk(l.pid)} na lang ang stock`:`${stk(l.pid)} ang stock`}</span>`+(F.k==='s'?`<br><span class="${low?'over':''}">Puhunan ${peso(basePrice(p))}${low?', lugi sa presyong ito':''}</span>`:'');
+  const p=P[l.pid],x=asLine(l),low=F.k==='s'&&x.each<basePrice(p),has=esc(stk(l.pid)+(l.unit?' '+l.unit:'')),n=count(l),odd=F.k==='r'&&(!l.pk||l.u)&&costOdd(x.each,basePrice(p));
+  return `<span class="${over(l)?'over':''}">${over(l)?`${has} na lang ang stock`:`${has} ang stock`}</span>`+(l.u==='pack'?`<br>1 ${esc(l.pk.u)} = ${l.pk.size} ${esc(l.unit)}. ${F.k==='r'?'Dagdag':'Bawas'} sa stock: ${n} ${esc(l.unit)}`:'')
+  +(F.k==='s'?`<br><span class="${low?'over':''}">Puhunan ${rate(basePrice(p)*sizeOf(l))}${low?', lugi sa presyong ito':''}</span>`:'')+(odd?`<br><span class="over">Dating puhunan ${rate(basePrice(p))} bawat ${esc(l.unit||'isa')}, ngayon ${rate(x.each)}. I-check ang ${l.pk?'unit at ':''}presyo.</span>`:'');
 }
 const priceMoved=l=>F.k==='s'&&P[l.pid]&&l.ref!==P[l.pid].price?`<div class="warn moved">Nagbago ang presyo: ${peso(l.ref)} naging <b>${peso(P[l.pid].price)}</b>.<div class="two"><button class="alt" data-do="newP" data-v="${esc(l.pid)}">Gamitin ang bago</button><button class="alt" data-do="oldP" data-v="${esc(l.pid)}">Huwag palitan</button></div></div>`:'';
 const NOLP='<span class="wait">Wala pang puhunan</span>';
-const lpSum=l=>{const p=money(l.lp),n=whole(l.qty);return p>0?`${n} × ${peso(p)} = ${peso(n*p)}`:''};
+const lpSum=l=>{const p=fine(l.lp),n=count(l);return p>0?`${n} × ${rate(p)} = ${peso(lineAmt(n,p))}`:''};
 // an item we borrowed and still owe: what the lender charges, beside our selling price
 function lentNote(l){
-  const at=F.k==='s'?owedAt(l.pid):null;if(at===null)return'';const low=at-(money(l.price)||0);
-  return `<div class="warn moved ${at&&low>0?'low':''}">Hiniram, ${P[l.pid].owe} ang hindi pa naisasauli. ${at?`Puhunan sa hiniraman: <b>${peso(at)}</b>`:'<span class="wait">Wala pang puhunan sa hiniraman</span>'}${at&&low>0?`<br><b class="over">Lugi ng ${peso(low)} bawat isa kung babayaran ito</b>`:''}</div>`;
+  const at=F.k==='s'?owedAt(l.pid):null;if(at===null)return'';const low=at-(asLine(l).each||0);
+  return `<div class="warn moved ${at&&low>0?'low':''}">Hiniram, ${r3(P[l.pid].owe)} ang hindi pa naisasauli. ${at?`Puhunan sa hiniraman: <b>${rate(at)}</b>`:'<span class="wait">Wala pang puhunan sa hiniraman</span>'}${at&&low>0?`<br><b class="over">Lugi ng ${rate(low)} bawat isa kung babayaran ito</b>`:''}</div>`;
 }
+const unitPick=l=>l.pk?`<div class="modes u" role="group" aria-label="Unit ng ${esc(nameOf(l))}">${[['pack',l.pk.u],['unit',l.unit]].map(([u,t])=>`<button data-do="unit" data-v="${u}" data-pid="${esc(l.pid)}" class="${l.u===u?'on':''}" aria-pressed="${l.u===u}">${esc(t)}</button>`).join('')}</div>${l.u?'':`<div class="over pickU">Piliin muna kung ${esc(l.pk.u)} o ${esc(l.unit)}.</div>`}`:'';
+A.unit=(u,b)=>{
+  const l=lineOf(b.dataset.pid),k=l.pk.size,c=fine(l.price),was=l.u;if(was===u)return;l.u=u;
+  if(was){if(l.price!==''&&c>=0)l.price=pr(u==='pack'?c*k:c/k)}else if(l.price==='')l.price=pr(basePrice(P[l.pid])*sizeOf(l)); // a price typed before choosing stays
+  delete err.lines;saveDrafts();draw();
+};
 function lineCard(l){
   const i=esc(l.pid),s=F.k==='s',b=F.k[0]==='b';
-  return `<div class="item"><header><b>${esc(nameOf(l))}</b><button class="x" data-do="rm" data-v="${i}" aria-label="Tanggalin ang ${esc(nameOf(l))}">${ic(I.x)}</button></header><div class="line">${step(l)}${b?`<span data-n="${i}">${note(l)}</span></div>${F.k==='bi'?`<label class="f np">Puhunan sa hiniraman, bawat isa<span class="money">₱<input inputmode="decimal" data-lp="${i}" value="${esc(l.lp||'')}" placeholder="Kung alam na"></span></label><footer><span>Sa atin: ${peso(basePrice(P[l.pid]))}</span><span data-h="${i}">${lpSum(l)}</span></footer>`:''}`:`<label class="money">${s?'':'<small>Puhunan</small>'}₱<input inputmode="decimal" data-p="${i}" value="${esc(l.price)}" aria-label="${s?'Presyo':'Puhunan'} bawat isa"></label></div>
-  ${!s&&can('price')?`<label class="f np">Bagong presyo ng benta (kung papalitan)<input inputmode="decimal" data-np="${i}" value="${esc(l.np||'')}" placeholder="Ngayon ${pe(P[l.pid]?.price||0)}"></label>`:''}<footer><span data-n="${i}">${note(l)}</span><b data-t="${i}">${peso(lineTotal(l))}</b></footer>`}<div data-m="${i}">${priceMoved(l)}</div><div data-o="${i}">${lentNote(l)}</div></div>`;
+  return `<div class="item"><header><b>${esc(nameOf(l))}</b><button class="x" data-do="rm" data-v="${i}" aria-label="Tanggalin ang ${esc(nameOf(l))}">${ic(I.x)}</button></header>${unitPick(l)}<div class="line">${step(l)}${b?`<span data-n="${i}">${note(l)}</span></div>${F.k==='bi'?`<label class="f np">Puhunan sa hiniraman, bawat isa<span class="money">₱<input inputmode="decimal" data-lp="${i}" value="${esc(l.lp||'')}" placeholder="Kung alam na"></span></label><footer><span>Sa atin: ${rate(basePrice(P[l.pid]))}</span><span data-h="${i}">${lpSum(l)}</span></footer>`:''}`:`<label class="money">${s?'':'<small>Puhunan</small>'}₱<input inputmode="decimal" data-p="${i}" value="${esc(l.price)}" aria-label="${s?'Presyo':'Puhunan'} bawat isa"></label></div>
+  ${!s&&can('price')?`<label class="f np">Bagong presyo ng benta${l.pk?' bawat '+esc(l.unit):''} (kung papalitan)<input inputmode="decimal" data-np="${i}" value="${esc(l.np||'')}" placeholder="Ngayon ${pe(P[l.pid]?.price||0)}"></label>`:''}<footer><span data-n="${i}">${note(l)}</span><b data-t="${i}">${peso(lineTotal(l))}</b></footer>`}<div data-m="${i}">${priceMoved(l)}</div><div data-o="${i}">${lentNote(l)}</div></div>`;
 }
 V.form=k=>{
   useDraft(k);loadAccounts();const s=k==='s',b=k[0]==='b',lost=s&&F.mode==='Lost';
@@ -184,11 +199,12 @@ function sums(){ // refresh the figures only, so the field being typed in keeps 
 }
 const typedIn=()=>{saveDrafts();sums()};
 function setQty(i,v){lineOf(i).qty=v;each(`[data-q="${CSS.escape(i)}"]`,e=>{if(e!==document.activeElement)e.value=v});typedIn()}
-A.inc=i=>setQty(i,whole(lineOf(i).qty)+1);
-A.dec=i=>{const v=whole(lineOf(i).qty)-1;if(v>0)setQty(i,v);else if(lastView().v==='find')A.rm(i)};
+const typedQty=i=>qtyOf(lineOf(i).qty,'kg')||0;
+A.inc=i=>setQty(i,r3(typedQty(i)+1));
+A.dec=i=>{const v=r3(typedQty(i)-1);if(v>0)setQty(i,v);else if(lastView().v==='find')A.rm(i)};
 A.rm=i=>{F.lines=F.lines.filter(l=>l.pid!==i);saveDrafts();if(lastView().v==='find'){results();sums()}else draw()};
-A.plus=i=>{F.lines.push({pid:i,name:P[i].name,qty:1,ref:P[i].price,price:pe(F.k==='s'?P[i].price||0:basePrice(P[i]))});delete err.lines;typedIn();results();const s=$('#q');if(s.value){s.focus();s.select()}};
-A.newP=i=>{const l=lineOf(i);l.ref=P[i].price;l.price=pe(l.ref);saveDrafts();draw()};
+A.plus=i=>{const l={pid:i,name:P[i].name,qty:1,ref:P[i].price};fit(Object.assign(l,{u:''}));l.price=!l.u?'':pr(F.k==='s'?P[i].price||0:basePrice(P[i]));F.lines.push(l);delete err.lines;typedIn();results();const s=$('#q');if(s.value){s.focus();s.select()}};
+A.newP=i=>{const l=lineOf(i);l.ref=P[i].price;l.price=pr(l.ref*sizeOf(l));saveDrafts();draw()};
 A.oldP=i=>{lineOf(i).ref=P[i].price;typedIn()};
 A.mode=m=>{F.mode=m;saveDrafts();draw()};
 const setTerms=()=>{if(F.k==='r')F.due=addDays(F.date,F.terms)};
@@ -215,8 +231,8 @@ function results(){
   if(x.a==='look'||x.a==='items'){
     const hits=search(q,sortedProductIds,P),look=x.a==='look';
     h=hits.slice(0,LIMIT).map(i=>{const p=P[i],l=!look&&lineOf(i),st=lowStock(i),id=esc(i);
-      return look?`<button class="row" data-do="item" data-v="${id}"><span><b>${hl(p.name)}</b><small>Presyo ${peso(p.price||0)}<br>Puhunan ${peso(basePrice(p))}</small></span><span class="end count"><b>${stk(i)}</b><small class="${st?'over':''}">${st||'stock'}</small></span></button>`
-      :`<div class="row ${l?'in':''}"><span><b>${hl(p.name)}</b><small>${stk(i)} ang stock${F.k[0]==='b'?'':`<br>Presyo ${peso(p.price||0)}<br>Puhunan ${peso(basePrice(p))}`}</small></span>${l?step(l):`<button class="plus" data-do="plus" data-v="${id}" aria-label="Idagdag ang ${esc(p.name)}">Idagdag</button>`}</div>`}).join('')+more(hits.length)
+      return look?`<button class="row" data-do="item" data-v="${id}"><span><b>${hl(p.name)}</b><small>Presyo ${peso(p.price||0)}<br>Puhunan ${rate(basePrice(p))}</small></span><span class="end count"><b>${stk(i)}</b><small class="${st?'over':''}">${p.unit&&p.unit!=='pc'?esc(p.unit)+' ':''}${st||'stock'}</small></span></button>`
+      :`<div class="row ${l?'in':''}"><span><b>${hl(p.name)}</b><small>${stk(i)}${p.unit?' '+esc(p.unit):''} ang stock${F.k[0]==='b'?'':`<br>Presyo ${peso(p.price||0)}<br>Puhunan ${rate(basePrice(p))}`}</small></span>${l?step(l):`<button class="plus" data-do="plus" data-v="${id}" aria-label="Idagdag ang ${esc(p.name)}">Idagdag</button>`}</div>`}).join('')+more(hits.length)
       ||`<div class="none">${sortedProductIds.length?`Walang item na “${esc(q)}”. Subukan ang mas maikling salita.`:'Kinukuha ang mga item…'}</div>`;
   }else if(x.a==='acc')h=ACC.list.filter(a=>typed(q).every(w=>`${a.code} ${a.description}`.toLowerCase().includes(w))).map(a=>row(a.id,esc(a.code),esc(a.description),'choseAcc')).join('')||'<div class="none">Walang account na tugma.</div>';
   else{
@@ -242,6 +258,7 @@ A.addCust=async name=>{
 
 /* ---------- check, then save ---------- */
 function check(){
+  F.lines.forEach(fit);
   err=checkDraft(F,stk);if(!err.lines&&F.lines.some(gone))err.lines='Tanggalin ang item na wala na sa listahan.';
   if(!err.lines&&F.lines.some(priceMoved))err.lines='Nagbago ang presyo ng item. Piliin kung alin ang gagamitin.';
   return!Object.keys(err).length;
@@ -250,7 +267,7 @@ A.review=()=>{if(check())return show('review',F.k);draw();$('.err')?.scrollIntoV
 V.review=k=>{
   useDraft(k);const s=k==='s',b=k[0]==='b',neg=s?F.lines.filter(over):[],extra=k==='r'?(money(F.del)||0)+(money(F.other)||0):0;
   return `<div class="shade ${css(k)}" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="I-check bago i-save"><h2>${esc(F.who)}</h2><p>${esc(F.date)}${F.dr?`, ${s?'DR':'invoice'} ${esc(F.dr)}`:''}${s?', '+F.mode:b?', '+BT[dirOf(k)].t.toLowerCase()+(F.due?', isauli bago ang '+nice(F.due):''):F.due?', bayaran bago ang '+nice(F.due):''}</p>
-  <table class="sum">${F.lines.map(l=>sumRow(nameOf(l),whole(l.qty),b?undefined:money(l.price),k==='bi'?`<br><small>${lpSum(l)||NOLP}</small>`:k==='r'&&newPrice(l)!==null?`<br><small>Bagong presyo ng benta: <b>${peso(newPrice(l))}</b></small>`:'')).join('')}${extra?`<tr><td>Delivery at iba pang bayarin</td><td>${peso(extra)}</td></tr>`:''}<tr><td>Total</td><td>${totalText()}</td></tr></table>
+  <table class="sum">${F.lines.map(l=>sumRow({...asLine(l),pid:l.pid,name:nameOf(l)},b?undefined:asLine(l).each,k==='bi'?`<br><small>${lpSum(l)||NOLP}</small>`:k==='r'&&newPrice(l)!==null?`<br><small>Bagong presyo ng benta: <b>${peso(newPrice(l))}</b></small>`:'')).join('')}${extra?`<tr><td>Delivery at iba pang bayarin</td><td>${peso(extra)}</td></tr>`:''}<tr><td>Total</td><td>${totalText()}</td></tr></table>
   ${neg.length?`<div class="warn"><b>Lampas sa stock na nakatala</b><br>${neg.map(l=>`${esc(nameOf(l))}: ${stk(l.pid)} ang stock`).join('<br>')}<label class="f np">Bakit itutuloy?<input id="neg"></label></div>`:''}
   <div class="err" id="saveErr" role="alert">${k==='r'&&!navigator.onLine?'Kailangan ng internet para ma-save ang restock, para tama ang puhunan. Naka-draft na ito sa phone.':''}</div>
   <div class="acts"><button class="go" data-do="save" data-v="next">I-save, tapos sunod na</button><button class="alt" data-do="save">I-save at tapusin</button><button class="link" data-do="back">Bumalik at baguhin</button></div></div></div>`;
@@ -263,7 +280,7 @@ const post=({bt,meta})=>{queue(bt,meta).then(()=>{},e=>tellLost([`${meta.label}.
 const BUILD={
   s(negReason){
     const t=k=>F[k].trim(),who=t('who'),same=(LISTS.customers||[]).filter(c=>(c.name||'').trim().toLowerCase()===who.toLowerCase());
-    return buildSale({date:F.date||today(),customer:who,customerId:F.whoId||(same.length===1?same[0].id:''),account:F.acc,accountId:F.accId,mode:F.mode,dr:t('dr'),po:t('po'),si:t('si'),notes:t('notes'),negReason,lines:F.lines.map(l=>({pid:l.pid,name:P[l.pid].name,qty:whole(l.qty),price:money(l.price),cost:P[l.pid].cost||0}))});
+    return buildSale({date:F.date||today(),customer:who,customerId:F.whoId||(same.length===1?same[0].id:''),account:F.acc,accountId:F.accId,mode:F.mode,dr:t('dr'),po:t('po'),si:t('si'),notes:t('notes'),negReason,lines:F.lines.map(l=>{const{qty,each,pk}=asLine(l);return{pid:l.pid,name:P[l.pid].name,qty,price:each,cost:P[l.pid].cost||0,...(pk?{pk}:{})}})});
   }
 };
 A.save=async next=>{
@@ -290,7 +307,7 @@ const newPrice=l=>can('price')&&String(l.np||'').trim()&&money(l.np)!==P[l.pid]?
 BUILD.r=async()=>{
   const [sup]=await Promise.all([soon(fs.doc('suppliers/'+F.whoId).get({source:'server'})),freshProducts(F.lines.map(l=>l.pid))]);
   if(!sup.exists||sup.data().active===false)throw Error('Wala na ang supplier na ito sa listahan. Pumili ng iba.');
-  return buildRestock({date:F.date||today(),supplier:{id:sup.id,...sup.data()},due:F.due,ref:F.dr.trim(),notes:F.notes.trim(),other:money(F.other),delivery:money(F.del),lines:F.lines.map(l=>({pid:l.pid,name:P[l.pid].name,qty:whole(l.qty),cost:money(l.price),np:newPrice(l)}))});
+  return buildRestock({date:F.date||today(),supplier:{id:sup.id,...sup.data()},due:F.due,ref:F.dr.trim(),notes:F.notes.trim(),other:money(F.other),delivery:money(F.del),lines:F.lines.map(l=>{const{qty,each,pk}=asLine(l);return{pid:l.pid,name:P[l.pid].name,qty,cost:each,...(pk?{pk}:{}),np:newPrice(l)}})});
 };
 
 /* ---------- one item: stock, price, Puhunan and its latest movements ---------- */
@@ -312,15 +329,15 @@ A.item=i=>show('item',i);
 V.item=i=>{
   const p=P[i];if(!p)return`<div class="scr n">${topBar('Item')}<div class="none">Kinukuha…</div></div>`;
   const base=basePrice(p),price=p.price||0,st=lowStock(i);
-  return `<div class="scr n">${topBar('Item')}<div class="body" data-scroll="item"><h2 class="name">${esc(p.name)}</h2><div class="stock"><b>${stk(i)}</b><span class="${st?'over':''}">${st||'ang stock'}</span></div>
-  ${[['in',p.owe],['out',p.lent]].map(([d,n])=>n>0?`<p class="open">${BT[d].t}: <b>${n}</b> hindi pa naisasauli${d==='in'?`<br>Puhunan sa hiniraman: ${p.oweAt?`<b>${peso(p.oweAt)}</b>`:NOLP}`:''}</p>`:'').join('')}
-  <div class="nums"><div><small>Presyo</small><b>${peso(price)}</b>${priceUpdated(p)?`<small>Dati ${peso(p.priceWas||0)}</small>`:''}</div><div><small>Puhunan</small><b>${peso(base)}</b><small>${price<base?'<span class="over">Mas mataas sa presyo</span>':'Tubo '+peso(price-base)}</small></div></div>
+  return `<div class="scr n">${topBar('Item')}<div class="body" data-scroll="item"><h2 class="name">${esc(p.name)}</h2><div class="stock"><b>${stk(i)}</b><span class="${st?'over':''}">${p.unit&&p.unit!=='pc'?esc(p.unit)+' ':''}${st||'ang stock'}${packText(p,stk(i))?`<br><small>${esc(packText(p,stk(i)))}</small>`:''}</span></div>
+  ${[['in',p.owe],['out',p.lent]].map(([d,n])=>n>0?`<p class="open">${BT[d].t}: <b>${r3(n)}</b> hindi pa naisasauli${d==='in'?`<br>Puhunan sa hiniraman: ${p.oweAt?`<b>${rate(p.oweAt)}</b>`:NOLP}`:''}</p>`:'').join('')}
+  <div class="nums"><div><small>Presyo</small><b>${peso(price)}</b>${priceUpdated(p)?`<small>Dati ${peso(p.priceWas||0)}</small>`:''}</div><div><small>Puhunan</small><b>${rate(base)}</b><small>${price<base?'<span class="over">Mas mataas sa presyo</span>':'Tubo '+rate(price-base)}</small></div></div>
   ${can('price')?'<button class="alt wide" data-do="price">Palitan ang presyo</button>':''}
   <div class="lh"><h2>Galaw ng stock</h2><span>Natira</span></div><div class="list">${bad.item?'<div class="none">Hindi makuha ang galaw. Buksan ulit ang item.</div>':!MOVES?'<div class="none">Kinukuha…</div>':balances(MOVES,stk(i)).map(m=>`<div class="mv"><span><b>${esc(MOVE[m.type]||m.type)}</b><small>${m.date?nice(m.date)+', ':''}${esc(m.byName||'')}</small></span><span class="q ${m.qty>0?'in-q':''}">${m.qty>0?'+':'−'}${Math.abs(m.qty)}</span><span class="bal">${m.bal}</span></div>`).join('')||(old.item?'':'<div class="none">Wala pang galaw ang item na ito.</div>')}${oldNote('item')}</div></div></div>`;
 };
 let below=null;
 A.price=()=>{below=null;show('price',lastView().a)};
-V.price=i=>{const p=P[i];return p?`<div class="shade n" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Palitan ang presyo"><h2>Palitan ang presyo</h2><p class="gap">${esc(p.name)}<br>Ngayon ${peso(p.price||0)}, puhunan ${peso(basePrice(p))}</p><label class="f">Bagong presyo<input id="np" inputmode="decimal" placeholder="0.00"></label><div class="err" id="npErr" role="alert"></div><label class="f">Dahilan (kung meron)<input id="npWhy" placeholder="Halimbawa: tumaas ang supplier"></label><div class="acts"><button class="go" data-do="savePrice">I-save ang presyo</button><button class="link" data-do="back">Huwag muna</button></div></div></div>`:''};
+V.price=i=>{const p=P[i];return p?`<div class="shade n" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Palitan ang presyo"><h2>Palitan ang presyo</h2><p class="gap">${esc(p.name)}<br>Ngayon ${peso(p.price||0)}, puhunan ${rate(basePrice(p))}</p><label class="f">Bagong presyo<input id="np" inputmode="decimal" placeholder="0.00"></label><div class="err" id="npErr" role="alert"></div><label class="f">Dahilan (kung meron)<input id="npWhy" placeholder="Halimbawa: tumaas ang supplier"></label><div class="acts"><button class="go" data-do="savePrice">I-save ang presyo</button><button class="link" data-do="back">Huwag muna</button></div></div></div>`:''};
 A.savePrice=async()=>{
   if(busy)return;const at=lastView(),i=at.a,n=money($('#np').value),reason=$('#npWhy').value.trim();
   if(!(n>0)){tell('#npErr','Ilagay ang bagong presyo.');return $('#np').focus()}
@@ -328,7 +345,7 @@ A.savePrice=async()=>{
   lock(true);
   try{await freshProducts([i])}catch(e){if(lastView()!==at)return;lock(false);return tell('#npErr',e.code==='unavailable'?NET:why(e))}
   if(lastView()!==at)return;
-  if(n<basePrice(P[i])&&below!==n){below=n;lock(false);return tell('#npErr',`Mas mababa ito sa puhunan na ${peso(basePrice(P[i]))}. I-tap ulit ang I-save kung sigurado ka.`)}
+  if(n<basePrice(P[i])&&below!==n){below=n;lock(false);return tell('#npErr',`Mas mababa ito sa puhunan na ${rate(basePrice(P[i]))}. I-tap ulit ang I-save kung sigurado ka.`)}
   if(n!==P[i].price)post(buildPrice(i,n,reason));
   toast('Napalitan na ang presyo');back();
 };
@@ -336,36 +353,36 @@ A.savePrice=async()=>{
 /* ---------- borrow items: open list, borrow, lend and return. Paying for them stays on the desktop. ---------- */
 const buildLoan=k=>()=>{
   const c=(LISTS.customers||[]).find(x=>x.id===F.whoId)||{id:F.whoId,name:F.who};
-  return buildBorrow({dir:dirOf(k),partner:c.name,partnerId:c.id,date:F.date||today(),due:F.due,notes:F.notes.trim(),lines:F.lines.map(l=>({pid:l.pid,name:P[l.pid].name,qty:whole(l.qty),cost:P[l.pid].cost||0,price:money(l.lp)}))});
+  return buildBorrow({dir:dirOf(k),partner:c.name,partnerId:c.id,date:F.date||today(),due:F.due,notes:F.notes.trim(),lines:F.lines.map(l=>({pid:l.pid,name:P[l.pid].name,qty:count(l),cost:P[l.pid].cost||0,price:fine(l.lp)}))});
 };
 BUILD.bi=buildLoan('bi');BUILD.bo=buildLoan('bo');
 let side='in';
 A.bor=()=>show('bor');A.side=d=>{side=d;draw()};A.loan=()=>A.form(side==='in'?'bi':'bo');
 const openRows=d=>(BOR||[]).filter(b=>b.dir===d).sort((a,b)=>a.date<b.date?1:-1).flatMap(b=>b.lines.filter(l=>leftOf(b,l)>0).map(l=>({b,l,left:leftOf(b,l)})));
 const owedBar=()=>{const r=openRows('in'),t=owedTotal(r);return r.length?`<div class="owed"><small>Babayaran kung walang isasauli</small><b>${peso(t.pay)}</b>${t.none?`<small class="wait">${t.none} item ang wala pang puhunan</small>`:''}</div>`:''};
-const lpRow=(b,l,left)=>{const at=lentAt(b,l.pid);return `<div class="lpr"><span>${at?`<b>${peso(at)}</b> bawat isa<small>${peso(at*left)} lahat</small>`:NOLP}</span><button class="alt" data-do="lp" data-v="${esc(b.id)}" data-pid="${esc(l.pid)}" aria-label="${at?'Palitan':'Ilagay'} ang puhunan sa hiniraman: ${esc(l.name)}">${at?'Palitan':'Ilagay'}</button></div>`};
+const lpRow=(b,l,left)=>{const at=lentAt(b,l.pid);return `<div class="lpr"><span>${at?`<b>${rate(at)}</b> bawat ${['','pc'].includes(unitOf(l.pid))?'isa':esc(unitOf(l.pid))}<small>${peso(lineAmt(left,at))} lahat</small>`:NOLP}</span><button class="alt" data-do="lp" data-v="${esc(b.id)}" data-pid="${esc(l.pid)}" aria-label="${at?'Palitan':'Ilagay'} ang puhunan sa hiniraman: ${esc(l.name)}">${at?'Palitan':'Ilagay'}</button></div>`};
 V.bor=()=>`<div class="scr b">${topBar('Borrow Items')}<div class="tabs">${['in','out'].map(d=>`<button data-do="side" data-v="${d}" class="${side===d?'on':''}" aria-pressed="${side===d}">${BT[d].t} (${openRows(d).length})</button>`).join('')}</div>${side==='in'?owedBar():''}
-  <div class="res" data-scroll="bor">${bad.bor?'<div class="none">Hindi makuha ang listahan. Buksan ulit ito.</div>':!BOR?'<div class="none">Kinukuha…</div>':openRows(side).map(({b,l,left})=>`<div class="bw ${side==='in'?'has':''}"><span><b>${esc(P[l.pid]?.name||l.name)}</b><small>${esc(b.partner)}, ${nice(b.date)}</small><small>${left<l.qty?`${left} sa ${l.qty} ang hindi pa naisasauli`:pcs(l.qty)}</small>${b.due?`<small class="${b.due<today()?'over':''}">${b.due<today()?'Lampas na, dapat ':'Isauli bago ang '}${nice(b.due)}</small>`:''}</span><button class="alt" data-do="ret" data-v="${esc(b.id)}" data-pid="${esc(l.pid)}" aria-label="${BT[side].btn}: ${esc(l.name)}">${BT[side].btn}</button>${side==='in'?lpRow(b,l,left):''}</div>`).join('')||(old.bor?'':`<div class="none">${side==='in'?'Wala tayong dapat isauli.':'Walang nakahiram sa atin.'}</div>`)}${oldNote('bor')}</div>
+  <div class="res" data-scroll="bor">${bad.bor?'<div class="none">Hindi makuha ang listahan. Buksan ulit ito.</div>':!BOR?'<div class="none">Kinukuha…</div>':openRows(side).map(({b,l,left})=>`<div class="bw ${side==='in'?'has':''}"><span><b>${esc(P[l.pid]?.name||l.name)}</b><small>${esc(b.partner)}, ${nice(b.date)}</small><small>${left<l.qty?`${left} sa ${l.qty} ang hindi pa naisasauli`:esc(uq(l.pid,l.qty))}</small>${b.due?`<small class="${b.due<today()?'over':''}">${b.due<today()?'Lampas na, dapat ':'Isauli bago ang '}${nice(b.due)}</small>`:''}</span><button class="alt" data-do="ret" data-v="${esc(b.id)}" data-pid="${esc(l.pid)}" aria-label="${BT[side].btn}: ${esc(l.name)}">${BT[side].btn}</button>${side==='in'?lpRow(b,l,left):''}</div>`).join('')||(old.bor?'':`<div class="none">${side==='in'?'Wala tayong dapat isauli.':'Walang nakahiram sa atin.'}</div>`)}${oldNote('bor')}</div>
   <div class="foot"><button class="go wide" data-do="loan">+ ${BT[side].add}</button></div></div>`;
 A.lp=(id,b)=>show('lp',id,{pid:b.dataset.pid});
 V.lp=(id,x)=>{
   const b=(BOR||[]).find(y=>y.id===id),l=b?.lines.find(y=>y.pid===x.pid);if(!l)return'';const at=lentAt(b,l.pid);
-  return `<div class="shade b" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Puhunan sa hiniraman"><h2>Puhunan sa hiniraman</h2><p class="gap">${esc(P[l.pid]?.name||l.name)}<br>${esc(b.partner)}, ${leftOf(b,l)} ang hindi pa naisasauli</p><label class="f">Magkano bawat isa? Sa atin: ${peso(basePrice(P[l.pid]||{}))}<input id="lp" inputmode="decimal" value="${at?pe(at):''}" placeholder="0.00"></label><div class="err" id="lpErr" role="alert"></div><div class="acts"><button class="go" data-do="saveLp">I-save ang puhunan</button><button class="link" data-do="back">Huwag muna</button></div></div></div>`;
+  return `<div class="shade b" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Puhunan sa hiniraman"><h2>Puhunan sa hiniraman</h2><p class="gap">${esc(P[l.pid]?.name||l.name)}<br>${esc(b.partner)}, ${leftOf(b,l)} ang hindi pa naisasauli</p><label class="f">Magkano bawat isa? Sa atin: ${rate(basePrice(P[l.pid]||{}))}<input id="lp" inputmode="decimal" value="${at?pr(at):''}" placeholder="0.00"></label><div class="err" id="lpErr" role="alert"></div><div class="acts"><button class="go" data-do="saveLp">I-save ang puhunan</button><button class="link" data-do="back">Huwag muna</button></div></div></div>`;
 };
 A.saveLp=()=>{
-  const x=lastView(),b=(BOR||[]).find(y=>y.id===x.a),l=b?.lines.find(y=>y.pid===x.pid),price=money($('#lp').value);
-  if(!l||leftOf(b,l)<1)return tell('#lpErr','Naisauli na ang lahat nito.');
+  const x=lastView(),b=(BOR||[]).find(y=>y.id===x.a),l=b?.lines.find(y=>y.pid===x.pid),price=fine($('#lp').value);
+  if(!l||!(leftOf(b,l)>0))return tell('#lpErr','Naisauli na ang lahat nito.');
   if(!(price>0)){tell('#lpErr','Maglagay ng halagang higit sa ₱0.');return $('#lp').focus()}
   if(busy)return;lock(true);if(price!==lentAt(b,l.pid))post(buildLenderPrice({b,l,price}));toast(navigator.onLine?'Na-save na ang puhunan':'Naka-save sa phone ang puhunan');back();
 };
 A.ret=(id,b)=>show('ret',id,{pid:b.dataset.pid});
 V.ret=(id,x)=>{
   const b=(BOR||[]).find(y=>y.id===id),l=b?.lines.find(y=>y.pid===x.pid);if(!l)return'';const left=leftOf(b,l);
-  return `<div class="shade b" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Pagsauli"><h2>${BT[b.dir].did}</h2><p class="gap">${esc(P[l.pid]?.name||l.name)}<br>${esc(b.partner)}, ${left} ang hindi pa naisasauli</p><div class="f">Ilan ang isinauli?<div class="step many"><button data-do="rq" data-v="-1" aria-label="Bawasan">−</button><input id="rq" inputmode="numeric" value="${left}" aria-label="Ilan ang isinauli"><button data-do="rq" data-v="1" aria-label="Dagdagan">+</button></div></div><div class="err" id="rqErr" role="alert">${navigator.onLine?'':NET}</div><div class="acts"><button class="go" data-do="saveRet">I-save ang pagsauli</button><button class="link" data-do="back">Huwag muna</button></div></div></div>`;
+  return `<div class="shade b" data-do="back"><div class="sheet" role="dialog" aria-modal="true" aria-label="Pagsauli"><h2>${BT[b.dir].did}</h2><p class="gap">${esc(P[l.pid]?.name||l.name)}<br>${esc(b.partner)}, ${left} ang hindi pa naisasauli</p><div class="f">Ilan ang isinauli?<div class="step many"><button data-do="rq" data-v="-1" aria-label="Bawasan">−</button><input id="rq" inputmode="${decOk(unitOf(l.pid))?'decimal':'numeric'}" value="${left}" aria-label="Ilan ang isinauli"><button data-do="rq" data-v="1" aria-label="Dagdagan">+</button></div></div><div class="err" id="rqErr" role="alert">${navigator.onLine?'':NET}</div><div class="acts"><button class="go" data-do="saveRet">I-save ang pagsauli</button><button class="link" data-do="back">Huwag muna</button></div></div></div>`;
 };
-A.rq=d=>{$('#rq').value=Math.max(1,whole($('#rq').value)+Number(d))};
+A.rq=d=>{$('#rq').value=r3(Math.max(1,(qtyOf($('#rq').value,'kg')||0)+Number(d)))};
 A.saveRet=async()=>{
-  if(busy)return;const x=lastView(),q=$('#rq').value.trim()?Number($('#rq').value):NaN,no=(b,l)=>checkReturn({dir:b.dir,left:l?leftOf(b,l):0,stock:stk(x.pid)},q),seen=BOR.find(b=>b.id===x.a);
+  if(busy)return;const x=lastView(),q=$('#rq').value.trim()?Number($('#rq').value):NaN,no=(b,l)=>checkReturn({dir:b.dir,left:l?leftOf(b,l):0,stock:stk(x.pid),unit:unitOf(x.pid)},q),seen=BOR.find(b=>b.id===x.a);
   if(!navigator.onLine)return tell('#rqErr',NET);
   const early=seen&&no(seen,seen.lines.find(l=>l.pid===x.pid));if(early)return tell('#rqErr',early);
   lock(true);let b;

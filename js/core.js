@@ -53,9 +53,9 @@ const can=(...keys)=>me.role==='superadmin'||keys.some(k=>me.perms?.[k]===true);
 const PAGE_PERMS={daily:['sales'],sales:['sales','saleAdmin'],customers:['sales','customers','archive'],restocks:['restock','reverse'],suppliers:['restock','supplierPay'],recv:['sales'],borrow:['sales'],count:['count'],reports:['reports'],audit:['audit'],analytics:['analytics'],expenses:['expenses'],bank:['bank'],employees:['payroll'],users:[],settings:[]};
 const canPage=p=>!PAGE_PERMS[p]||can(...PAGE_PERMS[p]);
 const canSeeSales=()=>can('sales','saleAdmin','reports');
-const stk=i=>P[i]?.stock||0;
-const ours=i=>stk(i)-(P[i]?.owe||0); // on the shelf minus what we must give back; low-stock checks use this
-const owned=i=>ours(i)+(P[i]?.lent||0); // includes items lent out; stock value uses this
+const stk=i=>r3(P[i]?.stock);
+const ours=i=>r3(stk(i)-(P[i]?.owe||0)); // on the shelf minus what we must give back; low-stock checks use this
+const owned=i=>r3(ours(i)+(P[i]?.lent||0)); // includes items lent out; stock value uses this
 // base = latest supplier price, for display and prefill. cost = weighted average, which profit uses so older stock keeps its own cost.
 const basePrice=p=>p?.base??p?.cost??0;
 // A special order is bought once. It is done when it arrived (a restock sets base) and nothing is left, owed or lent.
