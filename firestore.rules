@@ -204,13 +204,15 @@ service cloud.firestore {
       allow read: if can('payroll');
       allow create, update: if can('payroll') && request.resource.data.rate is number && request.resource.data.rate > 0 && request.resource.data.ipon is number && request.resource.data.ipon >= 0;
     }
-    // open = not paid yet. Hours change only while a week is open; paying closes it and undoing opens it again.
+    // open = not paid yet, final = hours are done and waiting for payment. Hours change only while a week is open and not final.
+    // Paying closes a week, and undoing opens it again.
     match /timesheets/{week} {
       function after() { return request.resource.data; }
       allow read: if can('hours') || can('payroll');
-      allow create: if (can('hours') || can('payroll')) && mine() && after().open == true && after().week == week;
-      allow update: if (can('hours') || can('payroll')) && mine() && resource.data.open == true && after().open == true && changed().hasOnly(['hrs','saved','saves','by','byName','at']);
-      allow update: if can('payroll') && changed().hasOnly(['open']);
+      allow create: if (can('hours') || can('payroll')) && mine() && after().open == true && after().week == week && !('final' in after());
+      allow update: if (can('hours') || can('payroll')) && mine() && resource.data.open == true && resource.data.get('final', false) == false && after().open == true && changed().hasOnly(['hrs','saved','saves','by','byName','at']);
+      allow update: if (can('hours') || can('payroll')) && mine() && resource.data.open == true && changed().hasOnly(['final','by','byName','at']) && (after().final == false || (after().final == true && resource.data.saved.keys().hasAll(['0','1','2','3','4','5'])));
+      allow update: if can('payroll') && changed().hasOnly(['open','final']) && (after().open == false || after().get('final', false) == false);
     }
     match /cashAdvances/{id} {
       allow read: if cashier();
