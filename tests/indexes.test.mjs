@@ -11,6 +11,7 @@ function check(c, clauses) {
   if (!parts.length) return 0; // whole collection, or by document ID
   const order = parts.find(p => p.kind === 'orderBy'), dir = order?.arg === 'desc' ? 'DESCENDING' : 'ASCENDING', fields = [...new Set(parts.map(p => p.field))], text = `${c}${clauses}`;
   if (fields.length === 1) assert(single(c, fields[0], order || parts.some(p => /[<>]/.test(p.arg)) ? dir : ''), 'Missing single-field index: ' + text);
+  else if (parts.every(p => p.kind === 'where' && p.arg === '==')) for (const f of fields) assert(single(c, f, ''), 'Missing single-field index: ' + text); // Firestore merges single-field indexes when every condition is ==
   else assert(indexes.some(i => i.collectionGroup === c && i.fields.length === fields.length && i.fields.every((f, n) => f.fieldPath === fields[n]) && i.fields.at(-1).order === dir), 'Missing composite index: ' + text);
   return 1;
 }
@@ -27,5 +28,5 @@ for (const dir of ['ebs/js/', 'ebs/m/', 'ebs/hours/']) if (existsSync(new URL(di
   }
 }
 assert(n > 30, 'The test found too few queries: ' + n);
-assert.throws(() => check('sales', ".where('dr','==',x)")); assert.throws(() => check('movements', ".orderBy('at')")); assert.throws(() => check('sales', ".where('mode','==',x).orderBy('at','desc')"));
+assert.throws(() => check('sales', ".where('dr','==',x)")); assert.throws(() => check('movements', ".orderBy('at')")); assert.throws(() => check('restocks', ".where('supplierId','==',x).where('dr','==',x)")); assert.throws(() => check('sales', ".where('mode','==',x).orderBy('at','desc')"));
 console.log(`all ${n} queries have an index`);

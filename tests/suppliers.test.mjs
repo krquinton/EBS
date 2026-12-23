@@ -31,4 +31,16 @@ p = await pay({}, 50000, 0, { method: 'Check' }); assert.equal(p.payment.checkDa
 p = await pay({}, 112000, 0, { server: { paid: 5000000 } }); assert.equal(p.n, 0); assert.equal(p.alerts.length, 1);
 for (const [a, w] of [[0, 0], [112001, 0], [100, 101], [100, -1]]) assert.equal((await pay({}, a, w)).n, 0);
 assert.equal((await pay({ reversed: true }, 100, 0)).n, 0);
+
+// a payment whose check was cancelled no longer counts for the 2307
+{
+  const pays = [{ id: 'a', supplierId: 'v', restock: 'r', date: '2026-12-01', amount: 99, wht: 100, base: 10000, cert: '', method: 'Check', cancelled: true }, { id: 'b', supplierId: 'v', restock: 'r', date: '2026-12-02', amount: 99, wht: 300, base: 30000, cert: '', method: 'Cash' }], updated = [];
+  const snap = l => ({ docs: l.map(x => ({ id: x.id, data: () => x })) });
+  const env = { ...base, can: () => true, cur: 'x', soft() {}, dayLabel: d => d, uiConfirm: async m => (env.asked = m, true), uiAlert() {}, aud() {}, send: async () => true, P: {}, lastPageHtml: '', render() {}, D: [{ id: 'v', name: 'V' }], C: c => ({ where: () => ({ get: async () => snap(c === 'supplierPayments' ? pays : []) }) }), fs: { batch: () => ({ update: r => updated.push(r.path) }), doc: path => ({ path }) }, pays };
+  const S = new Function(...Object.keys(env), src + ';return{loadOwed,owe:()=>OWE,setSup:x=>SUP=x,supplierView,giveCert,supBack}')(...Object.values(env));
+  await S.loadOwed(); assert.deepEqual(S.owe().cert.map(p => p.id), ['b']);
+  S.setSup({ id: 'v', rows: [], pays, loading: false }); const h = S.supplierView({ id: 'v', name: 'V' }); assert.match(h, /30000/); assert.ok(!h.includes('40000')); assert.match(h, /Cancelled/);
+  await S.giveCert('2026-Q4'); assert.deepEqual(updated, ['supplierPayments/b']); assert.match(env.asked, /300/);
+  pays[1].cert = ''; S.supBack(); assert.deepEqual(S.owe().cert.map(p => p.id), ['b']);
+}
 console.log('all supplier checks passed');
